@@ -1,6 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import gnwLogo from '@/imports/GezondNatuurWandelen_logo_RGB_groot.jpg';
 import gnwLogoTransparent from '@/imports/image.png';
+import gnwLogoWhite from '@/imports/download-1.png';
+import heroPhoto from '@/imports/download.png';
+import footprintsTeal from '@/imports/Huisstijlelementen-GNW-01.png';
+import footprintsGreen from '@/imports/Huisstijlelementen-GNW-02.png';
+import footprintsLight from '@/imports/Huisstijlelementen-GNW-03.png';
+import footprintsOrange from '@/imports/Huisstijlelementen-GNW-04.png';
+import footprintsTrailTeal from '@/imports/Huisstijlelementen-GNW-05.png';
+import footprintsTrailGreen from '@/imports/Huisstijlelementen-GNW-06.png';
+import footprintsWalkingTrail from '@/imports/Huisstijlelementen-GNW-06-1.png';
+import footprintsWalkTeal from '@/imports/Huisstijlelementen-GNW-05-1.png';
+import footprintsWalkGreen2 from '@/imports/Huisstijlelementen-GNW-06-2.png';
+import footprintsDashes from '@/imports/Huisstijlelementen-GNW-07.png';
 
 // ── Auth screen ───────────────────────────────────────────────────────────────
 
@@ -21,17 +33,22 @@ function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#234B55] flex flex-col items-center justify-center px-4">
-      {/* Background decoration */}
+    <div className="min-h-screen bg-[#234B55] flex flex-col items-center justify-center px-4 relative overflow-hidden">
+      {/* Background decorations */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D6E066]/10 rounded-full blur-3xl" />
         <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#C64B1B]/10 rounded-full blur-3xl" />
+        {/* Walking footprint trails using the real GNW huisstijl image */}
+        <img src={footprintsWalkingTrail} alt="" className="absolute w-[110%] max-w-none opacity-25 -left-8" style={{ top: '8%' }} />
+        <img src={footprintsWalkingTrail} alt="" className="absolute w-[110%] max-w-none opacity-20 -left-8 scale-x-[-1]" style={{ top: '36%' }} />
+        <img src={footprintsWalkingTrail} alt="" className="absolute w-[110%] max-w-none opacity-20 -left-8" style={{ top: '62%' }} />
+        <img src={footprintsWalkingTrail} alt="" className="absolute w-[110%] max-w-none opacity-15 -left-8 scale-x-[-1]" style={{ top: '85%' }} />
       </div>
 
       <div className="relative w-full max-w-md">
         {/* Logo */}
         <div className="flex justify-center mb-8">
-          <img src={gnwLogoTransparent} alt="Gezond Natuur Wandelen" className="h-28 w-auto object-contain" />
+          <img src={gnwLogo} alt="Gezond Natuur Wandelen" className="h-28 w-auto object-contain rounded-xl" />
         </div>
 
         {/* Card */}
@@ -177,8 +194,7 @@ import { ImageWithFallback } from './components/figma/ImageWithFallback';
 
 type Page = 'home' | 'wandelingen' | 'agenda' | 'kennisbank-begeleiders' | 'kennisbank-coordinatoren' | 'toolkits';
 
-const HERO_IMG =
-  'https://images.unsplash.com/photo-1782218946361-d0910f086fb2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHw1fHxncm91cCUyMGVsZGVybHklMjBwZW9wbGUlMjB3YWxraW5nJTIwcGFyayUyMGxhbmRzY2FwZSUyMHdpZGV8ZW58MXx8fHwxNzgzNDMxMzI1fDA&ixlib=rb-4.1.0&q=80&w=1440';
+const HERO_IMG = heroPhoto;
 
 const SPOTLIGHT_IMG =
   'https://images.unsplash.com/photo-1566733512946-c4351bdaeeb5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxoYXBweSUyMHBlb3BsZSUyMHdhbGtpbmclMjBuYXR1cmUlMjB0cmFpbCUyMHRvZ2V0aGVyJTIwc21pbGluZ3xlbnwxfHx8fDE3ODIxNDA1MjB8MA&ixlib=rb-4.1.0&q=80&w=800';
@@ -361,7 +377,16 @@ export default function App() {
       </div>
 
       {/* Content Grid */}
-      <div className="max-w-[1440px] mx-auto px-6 py-12">
+      <div className="relative overflow-hidden">
+        {/* Footprint background: full-width strips like the login screen */}
+        <div className="absolute inset-0 pointer-events-none select-none" style={{zIndex:0}}>
+          <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-20" style={{top:'40px'}} />
+          <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-15" style={{top:'480px', transform:'scaleX(-1)'}} />
+          <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-15" style={{top:'960px'}} />
+          <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-15" style={{top:'1440px', transform:'scaleX(-1)'}} />
+          <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-15" style={{top:'1920px'}} />
+        </div>
+        <div className="max-w-[1440px] mx-auto px-6 py-12 relative" style={{zIndex:1}}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
           {/* Stappenplan nieuwe vrijwilligers */}
@@ -458,46 +483,6 @@ export default function App() {
             </div>
           </Card>
 
-          {/* Overzicht Wandelingen */}
-          <Card className="lg:col-span-2" id="wandelingen">
-            <div className="p-6 pb-4 border-b border-gray-200 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Map className="w-6 h-6 text-[#234B55]" />
-                <h2 className="text-xl font-semibold text-[#234B55]">Overzicht Wandelingen</h2>
-              </div>
-              <button className="flex items-center gap-2 px-4 py-2 bg-[#C64B1B] text-white text-sm font-semibold rounded-lg hover:bg-opacity-90 transition-all">
-                <Edit3 className="w-4 h-4" />
-                Geef een wijziging door
-              </button>
-            </div>
-            <div className="p-6 pt-4 space-y-3">
-              <WalkRow locatie="Oud-Amelisweerd" gemeente="Utrecht" tijdstip="Elke woensdag 10:00 uur" />
-              <WalkRow locatie="Park Sonsbeek" gemeente="Arnhem" tijdstip="Eerste woensdag van de maand" />
-              <WalkRow locatie="Bilgaard" gemeente="Leeuwarden" tijdstip="Elke woensdag 10:00 uur" />
-              <WalkRow locatie="Landgoed Zonnestraal" gemeente="Hilversum" tijdstip="Elke maandag 10:00 uur" />
-              <WalkRow locatie="Rokkeveen, Balijhoeve" gemeente="Zoetermeer" tijdstip="Elke woensdag 10:00 uur" />
-              <WalkRow locatie="De Ulebelt" gemeente="Deventer" tijdstip="Elke maandag 10:00 uur" />
-            </div>
-            <div className="px-6 pb-6">
-              <button onClick={() => navigate('wandelingen')} className="w-full py-2 px-4 border border-[#234B55] text-[#234B55] rounded-lg hover:bg-[#234B55] hover:text-white transition-all font-medium text-sm">
-                Alle wandelingen bekijken
-              </button>
-            </div>
-          </Card>
-
-          {/* Snelle Links */}
-          <Card>
-            <CardHeader icon={<ExternalLink className="w-6 h-6 text-[#234B55]" />} title="Snelle Links" />
-            <div className="p-6 pt-0 grid grid-cols-2 gap-3">
-              <QuickLink icon={<Map />} title="Wandelingen" onClick={() => navigate('wandelingen')} />
-              <QuickLink icon={<BookOpen />} title="Kennisbank" onClick={() => navigate('kennisbank-begeleiders')} />
-              <QuickLink icon={<Wrench />} title="Toolkits" onClick={() => navigate('toolkits')} />
-              <QuickLink icon={<Calendar />} title="Agenda" onClick={() => navigate('agenda')} />
-              <QuickLink icon={<MessageSquare />} title="Contact GNW" />
-              <QuickLink icon={<Mail />} title="Nieuwsbrief" onClick={() => document.getElementById('nieuwsbrief')?.scrollIntoView({ behavior: 'smooth' })} />
-            </div>
-          </Card>
-
           {/* Mededelingen */}
           <Card dark>
             <CardHeader icon={<Bell className="w-6 h-6 text-[#D6E066]" />} title="Mededelingen" dark />
@@ -579,26 +564,49 @@ export default function App() {
             </div>
           </Card>
 
-          {/* Word Vriend */}
+          {/* Snelle Links */}
           <Card>
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center gap-3 mb-1">
-                <Heart className="w-6 h-6 text-[#C64B1B]" />
-                <h2 className="text-xl font-semibold text-[#234B55]">Word Vriend van GNW</h2>
-              </div>
-              <p className="text-sm text-gray-600">Steun onze organisatie en help ons groeien!</p>
+            <CardHeader icon={<ExternalLink className="w-6 h-6 text-[#234B55]" />} title="Snelle Links" />
+            <div className="p-6 pt-0 grid grid-cols-2 gap-3">
+              <QuickLink icon={<Map />} title="Wandelingen" onClick={() => navigate('wandelingen')} />
+              <QuickLink icon={<BookOpen />} title="Kennisbank" onClick={() => navigate('kennisbank-begeleiders')} />
+              <QuickLink icon={<Wrench />} title="Toolkits" onClick={() => navigate('toolkits')} />
+              <QuickLink icon={<Calendar />} title="Agenda" onClick={() => navigate('agenda')} />
+              <QuickLink icon={<MessageSquare />} title="Contact GNW" />
+              <QuickLink icon={<Mail />} title="Nieuwsbrief" onClick={() => document.getElementById('nieuwsbrief')?.scrollIntoView({ behavior: 'smooth' })} />
+              <QuickLink icon={<FileText />} title="Declaratieformulier" />
             </div>
-            <div className="p-6 pt-5 space-y-3">
-              <DonationOption label="Eenmalige donatie" desc="Doneer een bedrag naar keuze" />
-              <DonationOption label="Maandelijkse donatie" desc="Steun ons elke maand, zelfs €5 helpt" highlight />
-              <DonationOption label="Jaarlijkse donatie" desc="Draag bij voor een heel jaar" />
-              <button className="w-full mt-2 py-3 px-4 bg-[#C64B1B] text-white rounded-xl hover:bg-opacity-90 transition-all font-semibold text-sm flex items-center justify-center gap-2">
-                <Heart className="w-4 h-4" />
-                Doneer nu
+          </Card>
+
+          {/* Overzicht Wandelingen */}
+          <Card className="lg:col-span-3" id="wandelingen">
+            <div className="p-6 pb-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <Map className="w-6 h-6 text-[#234B55]" />
+                <h2 className="text-xl font-semibold text-[#234B55]">Overzicht Wandelingen</h2>
+              </div>
+              <button className="flex items-center gap-2 px-4 py-2 bg-[#C64B1B] text-white text-sm font-semibold rounded-lg hover:bg-opacity-90 transition-all">
+                <Edit3 className="w-4 h-4" />
+                Geef een wijziging door
               </button>
-              <p className="text-xs text-gray-500 text-center mt-1">
-                Elke bijdrage maakt een verschil voor onze vrijwilligers en deelnemers.
+            </div>
+            <div className="px-6 pt-4 pb-2">
+              <p className="text-sm text-gray-600 leading-relaxed bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                <span className="font-semibold text-[#234B55]">Let op:</span> Wil je graag een wijziging doorgeven voor jouw wandeling? Stem dit dan eerst met alle wandelbegeleiders van jouw groep af, zodat alle wandelbegeleiders hiervan op de hoogte zijn en wij van één iemand de juiste wandelinformatie doorkrijgen.
               </p>
+            </div>
+            <div className="p-6 pt-4 space-y-3">
+              <WalkRow locatie="Oud-Amelisweerd" gemeente="Utrecht" tijdstip="Elke woensdag 10:00 uur" />
+              <WalkRow locatie="Park Sonsbeek" gemeente="Arnhem" tijdstip="Eerste woensdag van de maand" />
+              <WalkRow locatie="Bilgaard" gemeente="Leeuwarden" tijdstip="Elke woensdag 10:00 uur" />
+              <WalkRow locatie="Landgoed Zonnestraal" gemeente="Hilversum" tijdstip="Elke maandag 10:00 uur" />
+              <WalkRow locatie="Rokkeveen, Balijhoeve" gemeente="Zoetermeer" tijdstip="Elke woensdag 10:00 uur" />
+              <WalkRow locatie="De Ulebelt" gemeente="Deventer" tijdstip="Elke maandag 10:00 uur" />
+            </div>
+            <div className="px-6 pb-6">
+              <button onClick={() => navigate('wandelingen')} className="w-full py-2 px-4 border border-[#234B55] text-[#234B55] rounded-lg hover:bg-[#234B55] hover:text-white transition-all font-medium text-sm">
+                Alle wandelingen bekijken
+              </button>
             </div>
           </Card>
 
@@ -648,6 +656,14 @@ export default function App() {
                   q: "Ben ik verantwoordelijk voor de wandelaars in mijn wandelgroep?",
                   a: "De deelnemers lopen op eigen risico mee en worden geacht zelf op hun gezondheid en veiligheid te letten. Als een wandelaar speciale begeleiding nodig heeft, vragen we diegene zelf een familielid of hulpverlener mee te nemen.",
                 },
+                {
+                  q: "Ben ik verantwoordelijk voor de verkeersveiligheid tijdens de wandeling?",
+                  a: "Als wandelbegeleider let je op de groep en signaleer je gevaarlijke situaties, maar je bent niet juridisch verantwoordelijk voor de verkeersveiligheid van deelnemers. Deelnemers zijn zelf verantwoordelijk voor hun eigen veiligheid. Wel is het verstandig om bij drukke wegen de groep bij elkaar te houden en rustig over te steken. Kies bij voorkeur routes met zo min mogelijk verkeer.",
+                },
+                {
+                  q: "Wanneer één wandelaar de hele groep ophoudt, wat doe je dan?",
+                  a: "Pas het tempo van de groep aan zodat niemand achterblijft — GNW is een laagdrempelige wandeling en iedereen moet mee kunnen komen. Spreek de wandelaar vriendelijk aan en bied aan om samen een rustiger tempo aan te houden. Als iemand structureel te langzaam loopt voor de groep, kun je bespreken of een andere wandelgroep beter bij diegene past, of overwegen of er een langzamere subgroep gevormd kan worden.",
+                },
               ].map((item, i) => (
                 <FaqItem
                   key={i}
@@ -661,6 +677,7 @@ export default function App() {
           </Card>
 
         </div>
+        </div>
       </div>
 
       </> /* end home */}
@@ -670,7 +687,7 @@ export default function App() {
         <div className="max-w-[1440px] mx-auto px-6 py-12">
           <div className="flex flex-col md:flex-row justify-between items-start gap-8">
             <div>
-              <img src={gnwLogoTransparent} alt="Gezond Natuur Wandelen" className="h-20 w-auto object-contain mb-3" />
+              <img src={gnwLogoWhite} alt="Gezond Natuur Wandelen" className="h-20 w-auto object-contain mb-3" />
               <p className="text-white/70 text-sm max-w-xs">
                 Samen maken we wandelen toegankelijk voor iedereen, overal in Nederland.
               </p>
@@ -933,7 +950,13 @@ function WandelingenPage({ onBack }: { onBack: () => void }) {
   const totaal = gefilterd.reduce((sum, p) => sum + p.locaties.length, 0);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-10">
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-0 pointer-events-none select-none" style={{zIndex:0}}>
+        <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-20" style={{top:'40px'}} />
+        <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-15" style={{top:'480px', transform:'scaleX(-1)'}} />
+        <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-15" style={{top:'960px'}} />
+      </div>
+      <div className="max-w-[1440px] mx-auto px-6 py-10 relative" style={{zIndex:1}}>
       <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
         <ChevronLeft className="w-4 h-4" /> Terug naar home
       </button>
@@ -1022,6 +1045,7 @@ function WandelingenPage({ onBack }: { onBack: () => void }) {
             <p className="text-sm mt-1">Probeer een andere zoekterm of provincie</p>
           </div>
         )}
+      </div>
       </div>
     </div>
   );
@@ -1325,7 +1349,13 @@ function KennisbankPage({ type, onBack, onSwitch }: { type: 'begeleiders' | 'coo
   })).filter(g => g.items.length > 0);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-10">
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-0 pointer-events-none select-none" style={{zIndex:0}}>
+        <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-20" style={{top:'40px'}} />
+        <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-15" style={{top:'480px', transform:'scaleX(-1)'}} />
+        <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-15" style={{top:'960px'}} />
+      </div>
+      <div className="max-w-[1440px] mx-auto px-6 py-10 relative" style={{zIndex:1}}>
       <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
         <ChevronLeft className="w-4 h-4" /> Terug naar home
       </button>
@@ -1455,6 +1485,7 @@ function KennisbankPage({ type, onBack, onSwitch }: { type: 'begeleiders' | 'coo
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -1468,7 +1499,12 @@ function ToolkitsPage({ onBack }: { onBack: () => void }) {
   const gefilterd = provincie === 'Alle' ? TOOLKIT_PROVINCIES : TOOLKIT_PROVINCIES.filter(p => p === provincie);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-10">
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-0 pointer-events-none select-none" style={{zIndex:0}}>
+        <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-20" style={{top:'40px'}} />
+        <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-15" style={{top:'480px', transform:'scaleX(-1)'}} />
+      </div>
+      <div className="max-w-[1440px] mx-auto px-6 py-10 relative" style={{zIndex:1}}>
       <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
         <ChevronLeft className="w-4 h-4" /> Terug naar home
       </button>
@@ -1575,6 +1611,7 @@ function ToolkitsPage({ onBack }: { onBack: () => void }) {
             </div>
           ))}
         </div>
+      </div>
       </div>
     </div>
   );
@@ -1684,7 +1721,12 @@ function AgendaPage({ onBack }: { onBack: () => void }) {
   const eventsOpDag = (dag: number) => eventsInMaand.filter(e => e.dag === dag);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-10">
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-0 pointer-events-none select-none" style={{zIndex:0}}>
+        <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-20" style={{top:'40px'}} />
+        <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-15" style={{top:'480px', transform:'scaleX(-1)'}} />
+      </div>
+      <div className="max-w-[1440px] mx-auto px-6 py-10 relative" style={{zIndex:1}}>
       <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
         <ChevronLeft className="w-4 h-4" /> Terug naar home
       </button>
@@ -1804,6 +1846,7 @@ function AgendaPage({ onBack }: { onBack: () => void }) {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
