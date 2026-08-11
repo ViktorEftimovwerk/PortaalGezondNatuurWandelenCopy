@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { supabase, apiGet, apiPost, apiDelete, apiUpload } from '@/lib/supabase';
 import gnwLogo from '@/imports/GezondNatuurWandelen_logo_RGB_groot.jpg';
 import gnwLogoTransparent from '@/imports/image.png';
 import gnwLogoWhite from '@/imports/download-1.png';
@@ -17,19 +18,44 @@ import footprintsDashes from '@/imports/Huisstijlelementen-GNW-07.png';
 // ── Auth screen ───────────────────────────────────────────────────────────────
 
 function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError(''); setSuccess('');
+    if (mode === 'reset') {
+      if (!email) { setError('Vul je e-mailadres in.'); return; }
+      setLoading(true);
+      const { error: err } = await supabase.auth.resetPasswordForEmail(email);
+      setLoading(false);
+      if (err) setError(err.message);
+      else setSuccess('Controleer je e-mail voor de resetlink.');
+      return;
+    }
     if (!email || !password) { setError('Vul alle velden in.'); return; }
     if (mode === 'register' && !name) { setError('Vul je naam in.'); return; }
     if (password.length < 6) { setError('Wachtwoord moet minimaal 6 tekens zijn.'); return; }
-    onLogin(mode === 'register' ? name : email.split('@')[0]);
+    setLoading(true);
+    if (mode === 'register') {
+      const { error: err } = await supabase.auth.signUp({
+        email, password,
+        options: { data: { full_name: name } },
+      });
+      setLoading(false);
+      if (err) { setError(err.message); return; }
+      setSuccess('Account aangemaakt! Controleer je e-mail om je account te bevestigen.');
+    } else {
+      const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
+      setLoading(false);
+      if (err) { setError('Onjuist e-mailadres of wachtwoord.'); return; }
+      onLogin(data.user?.user_metadata?.full_name ?? email.split('@')[0]);
+    }
   };
 
   return (
@@ -54,93 +80,70 @@ function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
         {/* Card */}
         <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
           {/* Tab switcher */}
-          <div className="flex border-b border-gray-100">
-            <button
-              onClick={() => { setMode('login'); setError(''); }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${mode === 'login' ? 'text-[#234B55] border-b-2 border-[#234B55] bg-white' : 'text-gray-400 hover:text-gray-600 bg-gray-50'}`}
-            >
-              Inloggen
-            </button>
-            <button
-              onClick={() => { setMode('register'); setError(''); }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${mode === 'register' ? 'text-[#234B55] border-b-2 border-[#234B55] bg-white' : 'text-gray-400 hover:text-gray-600 bg-gray-50'}`}
-            >
-              Account aanmaken
-            </button>
-          </div>
+          {mode !== 'reset' && (
+            <div className="flex border-b border-gray-100">
+              <button onClick={() => { setMode('login'); setError(''); setSuccess(''); }} className={`flex-1 py-4 text-sm font-semibold transition-all ${mode === 'login' ? 'text-[#234B55] border-b-2 border-[#234B55] bg-white' : 'text-gray-400 hover:text-gray-600 bg-gray-50'}`}>
+                Inloggen
+              </button>
+              <button onClick={() => { setMode('register'); setError(''); setSuccess(''); }} className={`flex-1 py-4 text-sm font-semibold transition-all ${mode === 'register' ? 'text-[#234B55] border-b-2 border-[#234B55] bg-white' : 'text-gray-400 hover:text-gray-600 bg-gray-50'}`}>
+                Account aanmaken
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="p-8 space-y-5">
             <div>
               <h2 className="text-2xl font-bold text-[#234B55] mb-1">
-                {mode === 'login' ? 'Welkom terug!' : 'Nieuw account'}
+                {mode === 'login' ? 'Welkom terug!' : mode === 'register' ? 'Nieuw account' : 'Wachtwoord vergeten'}
               </h2>
               <p className="text-sm text-gray-500">
-                {mode === 'login'
-                  ? 'Log in op het GNW vrijwilligersplatform.'
-                  : 'Maak een account aan om toegang te krijgen.'}
+                {mode === 'login' ? 'Log in op het GNW vrijwilligersplatform.'
+                  : mode === 'register' ? 'Maak een account aan om toegang te krijgen.'
+                  : 'Vul je e-mailadres in. Je ontvangt een resetlink.'}
               </p>
             </div>
 
             {mode === 'register' && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Jouw naam</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="Voornaam Achternaam"
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] focus:border-transparent transition"
-                />
+                <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Voornaam Achternaam" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] focus:border-transparent transition" />
               </div>
             )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">E-mailadres</label>
-              <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="jouw@email.nl"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] focus:border-transparent transition"
-              />
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="jouw@email.nl" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] focus:border-transparent transition" />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Wachtwoord</label>
-              <input
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="Minimaal 6 tekens"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] focus:border-transparent transition"
-              />
-            </div>
+            {mode !== 'reset' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Wachtwoord</label>
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimaal 6 tekens" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] focus:border-transparent transition" />
+              </div>
+            )}
 
             {mode === 'login' && (
-              <div className="text-right">
-                <button type="button" className="text-xs text-[#C64B1B] hover:underline">
+              <div className="text-right -mt-2">
+                <button type="button" onClick={() => { setMode('reset'); setError(''); setSuccess(''); }} className="text-xs text-[#C64B1B] hover:underline">
                   Wachtwoord vergeten?
                 </button>
               </div>
             )}
 
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl">
-                {error}
-              </div>
-            )}
+            {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl">{error}</div>}
+            {success && <div className="bg-green-50 border border-green-200 text-green-700 text-sm px-4 py-3 rounded-xl">{success}</div>}
 
-            <button
-              type="submit"
-              className="w-full py-3.5 bg-[#234B55] text-white font-semibold rounded-xl hover:bg-[#1a3840] transition-all text-sm"
-            >
-              {mode === 'login' ? 'Inloggen' : 'Account aanmaken'}
+            <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#234B55] text-white font-semibold rounded-xl hover:bg-[#1a3840] transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed">
+              {loading ? 'Even wachten…' : mode === 'login' ? 'Inloggen' : mode === 'register' ? 'Account aanmaken' : 'Resetlink versturen'}
             </button>
 
+            {mode === 'reset' && (
+              <button type="button" onClick={() => { setMode('login'); setError(''); setSuccess(''); }} className="w-full text-sm text-gray-500 hover:text-[#234B55] transition-colors">
+                ← Terug naar inloggen
+              </button>
+            )}
             {mode === 'register' && (
-              <p className="text-xs text-gray-400 text-center leading-relaxed">
-                Door een account aan te maken ga je akkoord met het vrijwilligersbeleid van GNW.
-              </p>
+              <p className="text-xs text-gray-400 text-center leading-relaxed">Door een account aan te maken ga je akkoord met het vrijwilligersbeleid van GNW.</p>
             )}
           </form>
         </div>
@@ -189,23 +192,96 @@ import {
   Leaf,
   UserCheck,
   AlertTriangle,
+  Upload,
+  Trash2,
+  UserPlus,
+  UserMinus,
+  Plus,
+  X,
+  FileUp,
+  Settings,
 } from 'lucide-react';
 import { ImageWithFallback } from './components/figma/ImageWithFallback';
 
-type Page = 'home' | 'wandelingen' | 'agenda' | 'kennisbank-begeleiders' | 'kennisbank-coordinatoren' | 'toolkits';
+type Page = 'home' | 'wandelingen' | 'agenda' | 'kennisbank-begeleiders' | 'kennisbank-coordinatoren' | 'toolkits' | 'beheer';
+type UserRole = 'none' | 'coordinator' | 'admin';
 
 const HERO_IMG = heroPhoto;
 
 const SPOTLIGHT_IMG =
   'https://images.unsplash.com/photo-1566733512946-c4351bdaeeb5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxoYXBweSUyMHBlb3BsZSUyMHdhbGtpbmclMjBuYXR1cmUlMjB0cmFpbCUyMHRvZ2V0aGVyJTIwc21pbGluZ3xlbnwxfHx8fDE3ODIxNDA1MjB8MA&ixlib=rb-4.1.0&q=80&w=800';
 
+type Announcement = { id: string; title: string; body: string; date: string; urgent: boolean };
+type Activity = { id: string; title: string; date: string; time: string; location: string; type: string; description: string };
+type GnwFile = { id: string; name: string; url: string; uploadedBy: string; uploadedAt: string; size: number };
+
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [userName, setUserName] = useState('');
+  const [authChecked, setAuthChecked] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [page, setPage] = useState<Page>('home');
   const [kbDropdownOpen, setKbDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Newsletter state
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [newsletterMsg, setNewsletterMsg] = useState('');
+
+  // Role & content state
+  const [userRole, setUserRole] = useState<UserRole>('none');
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+
+  // Check existing Supabase session on mount
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
+        const name = data.session.user.user_metadata?.full_name ?? data.session.user.email?.split('@')[0] ?? 'Vrijwilliger';
+        setUserName(name);
+        setLoggedIn(true);
+      }
+      setAuthChecked(true);
+    });
+    supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        const name = session.user.user_metadata?.full_name ?? session.user.email?.split('@')[0] ?? 'Vrijwilliger';
+        setUserName(name);
+        setLoggedIn(true);
+      } else {
+        setLoggedIn(false);
+        setUserName('');
+      }
+    });
+  }, []);
+
+  // Fetch role + announcements once logged in
+  useEffect(() => {
+    if (!loggedIn) return;
+    apiGet('/me/role').then(data => { if (data.role) setUserRole(data.role); }).catch(() => {});
+    apiGet('/announcements').then(data => { if (data.announcements) setAnnouncements(data.announcements); }).catch(() => {});
+  }, [loggedIn]);
+
+  const handleNewsletterSubmit = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsletterEmail) return;
+    setNewsletterStatus('loading');
+    const data = await apiPost('/newsletter/subscribe', { email: newsletterEmail });
+    if (data.error) {
+      setNewsletterStatus('error');
+      setNewsletterMsg(data.error);
+    } else {
+      setNewsletterStatus('success');
+      setNewsletterMsg(data.message ?? 'Je bent ingeschreven!');
+      setNewsletterEmail('');
+    }
+  }, [newsletterEmail]);
+
+  const handleSignOut = useCallback(async () => {
+    await supabase.auth.signOut();
+    setLoggedIn(false);
+    setUserName('');
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -216,6 +292,14 @@ export default function App() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-[#234B55] flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-[#D6E066] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   if (!loggedIn) {
     return <AuthScreen onLogin={(name) => { setUserName(name); setLoggedIn(true); }} />;
@@ -287,20 +371,10 @@ export default function App() {
                 <NavLink icon={<Wrench className="w-4 h-4" />} active={page === 'toolkits'} onClick={() => navigate('toolkits')}>Toolkits</NavLink>
                 <NavLink icon={<Calendar className="w-4 h-4" />} active={page === 'agenda'} onClick={() => navigate('agenda')}>Agenda</NavLink>
                 <NavLink icon={<HelpCircle className="w-4 h-4" />} onClick={() => { navigate('home'); setTimeout(() => document.getElementById('faq')?.scrollIntoView({ behavior: 'smooth' }), 100); }}>Veelgestelde vragen</NavLink>
+                <NavLink icon={<Shield className="w-4 h-4" />} active={page === 'beheer'} onClick={() => navigate('beheer')}>Beheer</NavLink>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Zoeken..."
-                  className="pl-10 pr-4 py-2 border border-gray-200 rounded-lg w-56 text-sm focus:outline-none focus:ring-2 focus:ring-[#D6E066] focus:border-transparent"
-                />
-              </div>
-              <button className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors">
-                <Bell className="w-5 h-5 text-gray-600" />
-              </button>
               <button
                 onClick={() => { navigate('home'); setTimeout(() => document.getElementById('nieuwsbrief')?.scrollIntoView({ behavior: 'smooth' }), 100); }}
                 className="flex items-center gap-2 px-4 py-1.5 bg-[#C64B1B] text-white text-sm font-semibold rounded-lg hover:bg-opacity-90 transition-all"
@@ -309,11 +383,19 @@ export default function App() {
                 Inschrijven nieuwsbrief
               </button>
               <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
-                <div className="w-8 h-8 bg-[#234B55] rounded-full flex items-center justify-center text-white text-sm font-semibold">
+                <div className="w-8 h-8 bg-[#234B55] rounded-full flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
                   {userName.charAt(0).toUpperCase()}
                 </div>
+                <div className="flex flex-col items-start hidden sm:flex">
+                  {userRole !== 'none' && (
+                    <span className="text-[10px] text-[#C64B1B] font-semibold leading-none mb-0.5">
+                      {userRole === 'admin' ? 'Beheerder' : 'Coördinator'}
+                    </span>
+                  )}
+                  <span className="text-xs text-gray-700 font-medium leading-none">{userName}</span>
+                </div>
                 <button
-                  onClick={() => setLoggedIn(false)}
+                  onClick={handleSignOut}
                   className="text-xs text-gray-500 hover:text-[#C64B1B] transition-colors font-medium"
                 >
                   Uitloggen
@@ -325,10 +407,11 @@ export default function App() {
       </nav>
 
       {page === 'wandelingen' && <WandelingenPage onBack={() => navigate('home')} />}
-      {page === 'agenda' && <AgendaPage onBack={() => navigate('home')} />}
+      {page === 'agenda' && <AgendaPage userRole={userRole} onBack={() => navigate('home')} />}
       {page === 'kennisbank-begeleiders' && <KennisbankPage type="begeleiders" onBack={() => navigate('home')} onSwitch={() => navigate('kennisbank-coordinatoren')} />}
       {page === 'kennisbank-coordinatoren' && <KennisbankPage type="coordinatoren" onBack={() => navigate('home')} onSwitch={() => navigate('kennisbank-begeleiders')} />}
-      {page === 'toolkits' && <ToolkitsPage onBack={() => navigate('home')} />}
+      {page === 'beheer' && <BeheerPage userRole={userRole} onBack={() => navigate('home')} />}
+      {page === 'toolkits' && <ToolkitsPage userRole={userRole} onBack={() => navigate('home')} />}
 
       {page === 'home' && <>
 
@@ -487,22 +570,13 @@ export default function App() {
           <Card dark>
             <CardHeader icon={<Bell className="w-6 h-6 text-[#D6E066]" />} title="Mededelingen" dark />
             <div className="p-6 pt-0 space-y-4">
-              <AnnouncementItem
-                urgent
-                title="Nieuwe communicatietoolkit beschikbaar"
-                body="De toolkit per provincie is bijgewerkt voor 2026. Download hem via de Toolkits-sectie."
-                date="18 juni 2026"
-              />
-              <AnnouncementItem
-                title="Community Zoom – 3 juli"
-                body="De volgende Community Zoom is op donderdag 3 juli om 19:30 uur. Schrijf je tijdig in."
-                date="10 juni 2026"
-              />
-              <AnnouncementItem
-                title="Tweejaarlijkse drukwerkronde"
-                body="Geef vóór 1 augustus je bestellingen door voor de drukwerkronde. Formulier staat in de Toolkits."
-                date="5 juni 2026"
-              />
+              {announcements.length === 0 ? (
+                <p className="text-white/50 text-sm">Geen mededelingen op dit moment.</p>
+              ) : (
+                announcements.slice(0, 3).map(a => (
+                  <AnnouncementItem key={a.id} urgent={a.urgent} title={a.title} body={a.body} date={a.date} />
+                ))
+              )}
               <button className="w-full mt-2 py-2 px-4 border border-[#D6E066] text-[#D6E066] rounded-lg hover:bg-[#D6E066] hover:text-[#234B55] transition-all font-medium text-sm">
                 Alle mededelingen bekijken
               </button>
@@ -621,16 +695,31 @@ export default function App() {
                 <p className="text-white text-sm leading-relaxed mb-5 max-w-2xl">
                   Heb je je al ingeschreven voor de interne nieuwsbrief? Hierin delen we speciaal voor vrijwilligers elke twee maanden inspiratie en tips voor het begeleiden van wandelingen, updates vanuit de stichting én de reminders voor de online contactmomenten.
                 </p>
-                <div className="flex flex-col sm:flex-row gap-3 max-w-lg">
-                  <input
-                    type="email"
-                    placeholder="Jouw e-mailadres"
-                    className="flex-1 px-4 py-3 rounded-lg text-white bg-white/15 border border-white/30 text-sm placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-[#D6E066] focus:border-transparent"
-                  />
-                  <button className="px-6 py-3 bg-[#D6E066] text-[#234B55] font-semibold rounded-lg hover:bg-opacity-90 transition-all text-sm whitespace-nowrap">
-                    Schrijf mij in
-                  </button>
-                </div>
+                {newsletterStatus === 'success' ? (
+                  <div className="bg-[#D6E066]/20 border border-[#D6E066]/40 text-[#D6E066] text-sm px-4 py-3 rounded-lg max-w-lg">
+                    ✓ {newsletterMsg}
+                  </div>
+                ) : (
+                  <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-3 max-w-lg">
+                    <input
+                      type="email"
+                      value={newsletterEmail}
+                      onChange={e => setNewsletterEmail(e.target.value)}
+                      placeholder="Jouw e-mailadres"
+                      className="flex-1 px-4 py-3 rounded-lg text-white bg-white/15 border border-white/30 text-sm placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-[#D6E066] focus:border-transparent"
+                    />
+                    <button
+                      type="submit"
+                      disabled={newsletterStatus === 'loading'}
+                      className="px-6 py-3 bg-[#D6E066] text-[#234B55] font-semibold rounded-lg hover:bg-opacity-90 transition-all text-sm whitespace-nowrap disabled:opacity-60"
+                    >
+                      {newsletterStatus === 'loading' ? 'Even wachten…' : 'Schrijf mij in'}
+                    </button>
+                  </form>
+                )}
+                {newsletterStatus === 'error' && (
+                  <p className="text-red-300 text-xs mt-2">{newsletterMsg}</p>
+                )}
               </div>
             </div>
           </Card>
@@ -718,6 +807,494 @@ export default function App() {
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+// ── Beheer Page ───────────────────────────────────────────────────────────────
+
+function BeheerPage({ userRole, onBack }: { userRole: UserRole; onBack: () => void }) {
+  const [tab, setTab] = useState<'activiteiten' | 'bestanden' | 'gebruikers' | 'mededelingen'>('activiteiten');
+
+  // Activities
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [actForm, setActForm] = useState({ title: '', date: '', time: '', location: '', type: 'overig', description: '' });
+  const [actLoading, setActLoading] = useState(false);
+  const [actMsg, setActMsg] = useState('');
+
+  // Files
+  const [files, setFiles] = useState<GnwFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMsg, setUploadMsg] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Users (admin only)
+  const [coordinators, setCoordinators] = useState<string[]>([]);
+  const [admins, setAdmins] = useState<string[]>([]);
+  const [grantEmail, setGrantEmail] = useState('');
+  const [userMsg, setUserMsg] = useState('');
+  const [claimMsg, setClaimMsg] = useState('');
+
+  // Announcements
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [annForm, setAnnForm] = useState({ title: '', body: '', urgent: false });
+  const [annLoading, setAnnLoading] = useState(false);
+  const [annMsg, setAnnMsg] = useState('');
+
+  useEffect(() => {
+    apiGet('/activities').then(d => d.activities && setActivities(d.activities));
+    apiGet('/files').then(d => d.files && setFiles(d.files));
+    apiGet('/announcements').then(d => d.announcements && setAnnouncements(d.announcements));
+    if (userRole === 'admin') {
+      apiGet('/users').then(d => {
+        if (d.coordinators) setCoordinators(d.coordinators);
+        if (d.admins) setAdmins(d.admins);
+      });
+    }
+  }, [userRole]);
+
+  const addActivity = async (e: React.FormEvent) => {
+    e.preventDefault(); setActLoading(true); setActMsg('');
+    const data = await apiPost('/activities', actForm);
+    setActLoading(false);
+    if (data.activity) { setActivities(prev => [...prev, data.activity].sort((a,b) => a.date.localeCompare(b.date))); setActForm({ title: '', date: '', time: '', location: '', type: 'overig', description: '' }); setActMsg('Activiteit toegevoegd!'); }
+    else setActMsg(data.error ?? 'Er ging iets mis');
+  };
+
+  const deleteActivity = async (id: string) => {
+    await apiDelete(`/activities/${id}`);
+    setActivities(prev => prev.filter(a => a.id !== id));
+  };
+
+  const uploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true); setUploadMsg('');
+    const fd = new FormData(); fd.append('file', file);
+    const data = await apiUpload('/files/upload', fd);
+    setUploading(false);
+    if (data.url) { apiGet('/files').then(d => d.files && setFiles(d.files)); setUploadMsg(`"${data.name}" geüpload!`); }
+    else setUploadMsg(data.error ?? 'Upload mislukt');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const deleteFile = async (id: string) => {
+    await apiDelete(`/files/${id}`);
+    setFiles(prev => prev.filter(f => f.id !== id));
+  };
+
+  const grantAccess = async () => {
+    if (!grantEmail) return;
+    setUserMsg('');
+    const data = await apiPost('/users/grant', { targetEmail: grantEmail });
+    setUserMsg(data.message ?? data.error ?? '');
+    if (data.success) { setCoordinators(prev => [...prev, grantEmail]); setGrantEmail(''); }
+  };
+
+  const revokeAccess = async (email: string) => {
+    await apiPost('/users/revoke', { targetEmail: email });
+    setCoordinators(prev => prev.filter(e => e !== email));
+  };
+
+  const claimAdmin = async () => {
+    setClaimMsg('');
+    const data = await apiPost('/users/claim-admin', {});
+    setClaimMsg(data.message ?? data.error ?? '');
+  };
+
+  const addAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault(); setAnnLoading(true); setAnnMsg('');
+    const data = await apiPost('/announcements', annForm);
+    setAnnLoading(false);
+    if (data.announcement) { setAnnouncements(prev => [data.announcement, ...prev]); setAnnForm({ title: '', body: '', urgent: false }); setAnnMsg('Mededeling toegevoegd!'); }
+    else setAnnMsg(data.error ?? 'Er ging iets mis');
+  };
+
+  const deleteAnnouncement = async (id: string) => {
+    await apiDelete(`/announcements/${id}`);
+    setAnnouncements(prev => prev.filter(a => a.id !== id));
+  };
+
+  // ── No role: show setup screen ──
+  if (userRole === 'none') {
+    const isPending = claimMsg.includes('Verzoek verstuurd') || claimMsg.includes('openstaand verzoek');
+    const claimed = claimMsg.includes('Je bent nu beheerder') || claimMsg.includes('Je bent al beheerder');
+
+    return (
+      <div className="min-h-screen bg-[#234B55] flex items-center justify-center px-4 relative overflow-hidden">
+        {/* Footprint background */}
+        <div className="absolute inset-0 pointer-events-none select-none">
+          <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-20" style={{top:'5%'}} />
+          <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-15" style={{top:'50%', transform:'scaleX(-1)'}} />
+          <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-10" style={{top:'80%'}} />
+        </div>
+
+        <div className="relative w-full max-w-md">
+
+          {isPending ? (
+            /* ── Wacht op goedkeuring ── */
+            <div className="bg-white rounded-2xl shadow-2xl p-10 text-center">
+              <div className="w-20 h-20 bg-[#D6E066]/30 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Mail className="w-10 h-10 text-[#234B55]" />
+              </div>
+              <h1 className="text-2xl font-bold text-[#234B55] mb-3">Verzoek verstuurd!</h1>
+              <p className="text-gray-600 text-sm leading-relaxed mb-2">
+                Er is een e-mail gestuurd naar <span className="font-semibold text-[#234B55]">GNW.Vrijportaal@outlook.com</span> met jouw naam en e-mailadres.
+              </p>
+              <p className="text-gray-400 text-sm leading-relaxed mb-8">
+                Zodra GNW jouw verzoek goedkeurt, kun je inloggen en krijg je automatisch toegang tot het beheerpaneel.
+              </p>
+              <div className="bg-[#234B55]/5 rounded-xl px-4 py-3 mb-6 text-left">
+                <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                  Wacht op goedkeuring van GNW
+                </div>
+              </div>
+              <button
+                onClick={() => window.location.reload()}
+                className="w-full py-3 border border-gray-200 text-gray-500 font-medium rounded-xl hover:bg-gray-50 transition-all text-sm"
+              >
+                Pagina verversen om status te controleren
+              </button>
+            </div>
+          ) : claimed ? (
+            /* ── Direct goedgekeurd ── */
+            <div className="bg-white rounded-2xl shadow-2xl p-10 text-center">
+              <div className="w-20 h-20 bg-[#D6E066] rounded-full flex items-center justify-center mx-auto mb-6">
+                <CheckCircle className="w-10 h-10 text-[#234B55]" />
+              </div>
+              <h1 className="text-2xl font-bold text-[#234B55] mb-2">Welkom, beheerder!</h1>
+              <p className="text-gray-500 text-sm mb-6">Je beheerdersrol is bevestigd.</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="w-full py-3.5 bg-[#234B55] text-white font-semibold rounded-xl hover:bg-[#1a3840] transition-all text-sm"
+              >
+                Naar het beheerpaneel →
+              </button>
+            </div>
+          ) : (
+            /* ── Setup screen ── */
+            <>
+              <div className="text-center mb-8">
+                <div className="w-16 h-16 bg-[#D6E066] rounded-2xl flex items-center justify-center mx-auto mb-4">
+                  <Shield className="w-8 h-8 text-[#234B55]" />
+                </div>
+                <h1 className="text-2xl font-bold text-white mb-2">Beheerpaneel</h1>
+                <p className="text-white/60 text-sm">
+                  Je hebt nog geen beheertoegang. Kies hieronder de optie die op jou van toepassing is.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {/* Claim admin */}
+                <div className="bg-white rounded-2xl p-6">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 bg-[#234B55] rounded-xl flex items-center justify-center flex-shrink-0">
+                      <Shield className="w-5 h-5 text-[#D6E066]" />
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-[#234B55] text-sm">Ik ben de eerste beheerder</h2>
+                      <p className="text-xs text-gray-400">Claim de beheerdersrol — werkt maar één keer</p>
+                    </div>
+                  </div>
+                  {claimMsg && !isPending && !claimed && (
+                    <div className="text-sm px-3 py-2 rounded-lg mb-3 bg-red-50 text-red-700 border border-red-200">
+                      {claimMsg}
+                    </div>
+                  )}
+                  <button
+                    onClick={async (e) => {
+                      const btn = e.currentTarget;
+                      btn.disabled = true;
+                      btn.textContent = 'Bezig…';
+                      setClaimMsg('');
+                      try {
+                        const data = await apiPost('/users/claim-admin', {});
+                        setClaimMsg(data.message ?? data.error ?? 'Onbekende fout');
+                      } catch (err: any) {
+                        setClaimMsg('Verbindingsfout: ' + (err?.message ?? 'controleer je internetverbinding'));
+                      } finally {
+                        btn.disabled = false;
+                        btn.textContent = 'Beheerdersrol claimen';
+                      }
+                    }}
+                    className="w-full py-3 bg-[#234B55] text-white font-semibold rounded-xl hover:bg-[#1a3840] transition-all text-sm disabled:opacity-60"
+                  >
+                    Beheerdersrol claimen
+                  </button>
+                </div>
+
+                {/* Has access */}
+                <div className="bg-white/10 border border-white/20 rounded-2xl p-6">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <UserCheck className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-white text-sm">Ik heb al toegang gekregen</h2>
+                      <p className="text-xs text-white/50">Een beheerder heeft mijn e-mailadres toegevoegd</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => window.location.reload()}
+                    className="w-full py-3 border border-white/30 text-white font-semibold rounded-xl hover:bg-white/10 transition-all text-sm"
+                  >
+                    Pagina verversen
+                  </button>
+                </div>
+              </div>
+
+              <button onClick={onBack} className="flex items-center justify-center gap-2 text-sm text-white/40 hover:text-white/70 transition-colors w-full mt-6">
+                <ChevronLeft className="w-4 h-4" /> Terug naar home
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const tabs = [
+    { id: 'activiteiten', label: 'Activiteiten', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'bestanden', label: 'Bestanden', icon: <Folder className="w-4 h-4" /> },
+    { id: 'mededelingen', label: 'Mededelingen', icon: <Bell className="w-4 h-4" /> },
+    ...(userRole === 'admin' ? [{ id: 'gebruikers', label: 'Gebruikers', icon: <Users className="w-4 h-4" /> }] : []),
+  ] as { id: typeof tab; label: string; icon: React.ReactNode }[];
+
+  const TYPE_LABELS: Record<string, string> = { zoom: 'Zoom', walk: 'Wandeling', course: 'Cursus', qa: 'Vragenmoment', deadline: 'Deadline', overig: 'Overig' };
+
+  return (
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-0 pointer-events-none select-none" style={{zIndex:0}}>
+        <img src={footprintsWalkTeal} alt="" className="absolute w-full opacity-10" style={{top:'40px'}} />
+        <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-08" style={{top:'500px', transform:'scaleX(-1)'}} />
+      </div>
+      <div className="max-w-[1200px] mx-auto px-6 py-10 relative" style={{zIndex:1}}>
+        <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
+          <ChevronLeft className="w-4 h-4" /> Terug naar home
+        </button>
+
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-10 h-10 bg-[#234B55] rounded-xl flex items-center justify-center">
+            <Settings className="w-5 h-5 text-[#D6E066]" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-[#234B55]">Beheer</h1>
+            <p className="text-sm text-gray-500">Beheer activiteiten, bestanden, mededelingen en toegang</p>
+          </div>
+          <span className="ml-auto text-xs font-semibold px-3 py-1 rounded-full bg-[#234B55] text-[#D6E066]">
+            {userRole === 'admin' ? 'Beheerder' : 'Coördinator'}
+          </span>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-xl w-fit">
+          {tabs.map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${tab === t.id ? 'bg-white text-[#234B55] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              {t.icon} {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Activiteiten ── */}
+        {tab === 'activiteiten' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Add form */}
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4 flex items-center gap-2"><Plus className="w-5 h-5" /> Activiteit toevoegen</h2>
+              <form onSubmit={addActivity} className="space-y-4">
+                <div>
+                  <label className="text-xs font-medium text-gray-600 mb-1 block">Titel *</label>
+                  <input value={actForm.title} onChange={e => setActForm(p => ({...p, title: e.target.value}))} placeholder="Naam van de activiteit" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55]" required />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium text-gray-600 mb-1 block">Datum *</label>
+                    <input type="date" value={actForm.date} onChange={e => setActForm(p => ({...p, date: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55]" required />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-gray-600 mb-1 block">Tijdstip</label>
+                    <input value={actForm.time} onChange={e => setActForm(p => ({...p, time: e.target.value}))} placeholder="bv. 19:30 uur" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55]" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium text-gray-600 mb-1 block">Locatie</label>
+                    <input value={actForm.location} onChange={e => setActForm(p => ({...p, location: e.target.value}))} placeholder="Online / Plaatsnaam" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55]" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-gray-600 mb-1 block">Type</label>
+                    <select value={actForm.type} onChange={e => setActForm(p => ({...p, type: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55]">
+                      {Object.entries(TYPE_LABELS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 mb-1 block">Beschrijving</label>
+                  <textarea value={actForm.description} onChange={e => setActForm(p => ({...p, description: e.target.value}))} rows={3} placeholder="Korte omschrijving..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] resize-none" />
+                </div>
+                {actMsg && <p className={`text-xs ${actMsg.includes('!') ? 'text-green-600' : 'text-red-600'}`}>{actMsg}</p>}
+                <button type="submit" disabled={actLoading} className="w-full py-2.5 bg-[#234B55] text-white font-semibold rounded-lg hover:bg-opacity-90 text-sm disabled:opacity-60">
+                  {actLoading ? 'Opslaan…' : 'Activiteit toevoegen'}
+                </button>
+              </form>
+            </div>
+            {/* List */}
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4">Bestaande activiteiten ({activities.length})</h2>
+              <div className="space-y-2 max-h-[480px] overflow-y-auto">
+                {activities.length === 0 && <p className="text-sm text-gray-400">Geen activiteiten.</p>}
+                {activities.map(a => (
+                  <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg border border-gray-100 hover:bg-gray-50">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-sm text-gray-900 truncate">{a.title}</div>
+                      <div className="text-xs text-gray-500">{a.date} · {a.time} · {a.location}</div>
+                    </div>
+                    <button onClick={() => deleteActivity(a.id)} className="flex-shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Bestanden ── */}
+        {tab === 'bestanden' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4 flex items-center gap-2"><FileUp className="w-5 h-5" /> Bestand uploaden</h2>
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-[#234B55]/30 hover:border-[#234B55] rounded-xl p-10 text-center cursor-pointer transition-colors group"
+              >
+                <Upload className="w-10 h-10 text-[#234B55]/40 group-hover:text-[#234B55] mx-auto mb-3 transition-colors" />
+                <p className="text-sm font-medium text-gray-600 group-hover:text-[#234B55]">Klik om een bestand te uploaden</p>
+                <p className="text-xs text-gray-400 mt-1">PDF, Word, Excel, afbeeldingen — max. 50 MB</p>
+              </div>
+              <input ref={fileInputRef} type="file" className="hidden" onChange={uploadFile} />
+              {uploading && <p className="text-sm text-[#234B55] mt-3 flex items-center gap-2"><span className="w-4 h-4 border-2 border-[#234B55] border-t-transparent rounded-full animate-spin inline-block" /> Bezig met uploaden…</p>}
+              {uploadMsg && <p className={`text-sm mt-3 ${uploadMsg.includes('!') ? 'text-green-600' : 'text-red-600'}`}>{uploadMsg}</p>}
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4">Geüploade bestanden ({files.length})</h2>
+              {files.length === 0 ? (
+                <p className="text-sm text-gray-400">Nog geen bestanden geüpload.</p>
+              ) : (
+                <div className="space-y-2">
+                  {files.map(f => (
+                    <div key={f.id} className="flex items-center gap-3 p-3 rounded-lg border border-gray-100 hover:bg-gray-50">
+                      <FileText className="w-5 h-5 text-[#234B55] flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-gray-900 truncate">{f.name}</div>
+                        <div className="text-xs text-gray-400">{f.uploadedBy} · {new Date(f.uploadedAt).toLocaleDateString('nl-NL')} · {(f.size/1024).toFixed(0)} KB</div>
+                      </div>
+                      <a href={f.url} target="_blank" rel="noreferrer" className="p-1.5 text-[#234B55] hover:bg-[#234B55]/10 rounded-lg">
+                        <Download className="w-4 h-4" />
+                      </a>
+                      <button onClick={() => deleteFile(f.id)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── Mededelingen ── */}
+        {tab === 'mededelingen' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4 flex items-center gap-2"><Plus className="w-5 h-5" /> Mededeling toevoegen</h2>
+              <form onSubmit={addAnnouncement} className="space-y-4">
+                <div>
+                  <label className="text-xs font-medium text-gray-600 mb-1 block">Titel *</label>
+                  <input value={annForm.title} onChange={e => setAnnForm(p => ({...p, title: e.target.value}))} placeholder="Titel van de mededeling" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55]" required />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 mb-1 block">Bericht *</label>
+                  <textarea value={annForm.body} onChange={e => setAnnForm(p => ({...p, body: e.target.value}))} rows={4} placeholder="Tekst van de mededeling..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] resize-none" required />
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={annForm.urgent} onChange={e => setAnnForm(p => ({...p, urgent: e.target.checked}))} className="rounded" />
+                  <span className="text-sm text-gray-700">Markeer als belangrijk</span>
+                </label>
+                {annMsg && <p className={`text-xs ${annMsg.includes('!') ? 'text-green-600' : 'text-red-600'}`}>{annMsg}</p>}
+                <button type="submit" disabled={annLoading} className="w-full py-2.5 bg-[#234B55] text-white font-semibold rounded-lg hover:bg-opacity-90 text-sm disabled:opacity-60">
+                  {annLoading ? 'Opslaan…' : 'Mededeling plaatsen'}
+                </button>
+              </form>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4">Geplaatste mededelingen</h2>
+              <div className="space-y-3 max-h-[480px] overflow-y-auto">
+                {announcements.length === 0 && <p className="text-sm text-gray-400">Geen mededelingen.</p>}
+                {announcements.map(a => (
+                  <div key={a.id} className={`p-3 rounded-lg border ${a.urgent ? 'border-orange-200 bg-orange-50' : 'border-gray-100'} flex gap-3`}>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-sm text-gray-900">{a.urgent && <span className="text-orange-600 mr-1">●</span>}{a.title}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">{a.date}</div>
+                    </div>
+                    <button onClick={() => deleteAnnouncement(a.id)} className="flex-shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Gebruikers (admin only) ── */}
+        {tab === 'gebruikers' && userRole === 'admin' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4 flex items-center gap-2"><UserPlus className="w-5 h-5" /> Toegang verlenen</h2>
+              <p className="text-sm text-gray-500 mb-4">Geef een vrijwilliger toegang tot het beheerpaneel. Zij kunnen dan activiteiten, bestanden en mededelingen beheren.</p>
+              <div className="flex gap-2">
+                <input value={grantEmail} onChange={e => setGrantEmail(e.target.value)} type="email" placeholder="e-mailadres vrijwilliger" className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55]" />
+                <button onClick={grantAccess} className="px-4 py-2 bg-[#234B55] text-white text-sm font-semibold rounded-lg hover:bg-opacity-90 whitespace-nowrap">
+                  Toegang verlenen
+                </button>
+              </div>
+              {userMsg && <p className={`text-xs mt-2 ${userMsg.includes('toegang') ? 'text-green-600' : 'text-red-600'}`}>{userMsg}</p>}
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="text-lg font-bold text-[#234B55] mb-4">Coördinatoren met toegang</h2>
+              {coordinators.length === 0 ? (
+                <p className="text-sm text-gray-400">Nog niemand met coördinatorstoegang.</p>
+              ) : (
+                <div className="space-y-2">
+                  {coordinators.map(email => (
+                    <div key={email} className="flex items-center gap-3 p-3 rounded-lg border border-gray-100">
+                      <div className="w-8 h-8 bg-[#D6E066]/40 rounded-full flex items-center justify-center text-[#234B55] text-sm font-bold flex-shrink-0">
+                        {email[0].toUpperCase()}
+                      </div>
+                      <span className="flex-1 text-sm text-gray-700 truncate">{email}</span>
+                      <button onClick={() => revokeAccess(email)} className="flex-shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Toegang intrekken">
+                        <UserMinus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <h3 className="text-sm font-semibold text-gray-600 mb-2">Beheerders</h3>
+                {admins.map(email => (
+                  <div key={email} className="flex items-center gap-3 p-2">
+                    <Shield className="w-4 h-4 text-[#234B55]" />
+                    <span className="text-sm text-gray-700">{email}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1494,9 +2071,45 @@ function KennisbankPage({ type, onBack, onSwitch }: { type: 'begeleiders' | 'coo
 
 const TOOLKIT_PROVINCIES = WANDELINGEN_PER_PROVINCIE.map(p => p.provincie);
 
-function ToolkitsPage({ onBack }: { onBack: () => void }) {
-  const [provincie, setProvincie] = useState('Alle');
-  const gefilterd = provincie === 'Alle' ? TOOLKIT_PROVINCIES : TOOLKIT_PROVINCIES.filter(p => p === provincie);
+function ToolkitsPage({ onBack, userRole }: { onBack: () => void; userRole: UserRole }) {
+  const canEdit = userRole === 'admin' || userRole === 'coordinator';
+  const [files, setFiles] = useState<GnwFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMsg, setUploadMsg] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    apiGet('/files').then(d => { if (d.files) setFiles(d.files); }).catch(() => {});
+  }, []);
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true); setUploadMsg('');
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const data = await apiUpload('/files/upload', form);
+      if (data.url) {
+        setUploadMsg('Bestand geüpload!');
+        const refreshed = await apiGet('/files');
+        if (refreshed.files) setFiles(refreshed.files);
+      } else {
+        setUploadMsg(data.error ?? 'Upload mislukt');
+      }
+    } catch { setUploadMsg('Verbindingsfout'); }
+    setUploading(false);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const handleDelete = async (id: string) => {
+    await apiDelete(`/files/${id}`);
+    setFiles(prev => prev.filter(f => f.id !== id));
+  };
+
+  const fmtSize = (bytes: number) => bytes < 1024 * 1024
+    ? `${(bytes / 1024).toFixed(0)} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
   return (
     <div className="relative overflow-hidden">
@@ -1505,113 +2118,113 @@ function ToolkitsPage({ onBack }: { onBack: () => void }) {
         <img src={footprintsWalkGreen2} alt="" className="absolute w-full opacity-15" style={{top:'480px', transform:'scaleX(-1)'}} />
       </div>
       <div className="max-w-[1440px] mx-auto px-6 py-10 relative" style={{zIndex:1}}>
-      <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
-        <ChevronLeft className="w-4 h-4" /> Terug naar home
-      </button>
-
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-[#234B55]">Communicatietoolkits</h1>
-        <p className="text-gray-500 mt-1 text-sm">
-          Download de communicatietoolkit en het starterspakket voor jouw provincie. De toolkits bevatten posters, flyers en social media-materialen in de GNW-huisstijl.
-        </p>
-      </div>
-
-      {/* Info banner */}
-      <div className="bg-[#D6E066]/20 border border-[#D6E066] rounded-xl px-6 py-4 mb-8 flex items-start gap-4">
-        <Wrench className="w-5 h-5 text-[#234B55] flex-shrink-0 mt-0.5" />
-        <div>
-          <div className="font-semibold text-[#234B55] text-sm mb-1">Nieuwe toolkits beschikbaar voor 2026</div>
-          <p className="text-sm text-gray-700">
-            De communicatietoolkits per provincie zijn bijgewerkt voor 2026. Gebruik de provinciefilter om snel het juiste materiaal te vinden. Mis je je provincie? Neem contact op via <span className="text-[#234B55] font-medium">communicatie@gnw.nl</span>.
-          </p>
-        </div>
-      </div>
-
-      {/* Filter */}
-      <div className="flex flex-wrap gap-2 mb-8">
-        <button
-          onClick={() => setProvincie('Alle')}
-          className={`px-4 py-2 rounded-full text-sm font-medium transition-all border whitespace-nowrap ${
-            provincie === 'Alle' ? 'bg-[#234B55] text-white border-[#234B55]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#234B55]'
-          }`}
-        >
-          Alle provincies
+        <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
+          <ChevronLeft className="w-4 h-4" /> Terug naar home
         </button>
-        {TOOLKIT_PROVINCIES.map(p => (
-          <button
-            key={p}
-            onClick={() => setProvincie(p)}
-            className={`px-4 py-2 rounded-full text-sm font-medium transition-all border whitespace-nowrap ${
-              provincie === p ? 'bg-[#234B55] text-white border-[#234B55]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#234B55]'
-            }`}
-          >
-            {p}
-          </button>
-        ))}
-      </div>
 
-      {/* Toolkit grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {gefilterd.map(prov => (
-          <div key={prov} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
-            <div className="px-5 py-4 border-b border-gray-100 bg-[#234B55]/5">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-[#234B55]" />
-                <h3 className="font-bold text-[#234B55]">{prov}</h3>
-              </div>
+        <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-[#234B55]">Toolkits & Bestanden</h1>
+            <p className="text-gray-500 mt-1 text-sm">
+              Download communicatiemateriaal, handleidingen en andere bestanden voor vrijwilligers.
+            </p>
+          </div>
+          {canEdit && (
+            <div className="flex items-center gap-3">
+              <input ref={fileRef} type="file" className="hidden" onChange={handleUpload} />
+              <button
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+                className="flex items-center gap-2 px-4 py-2.5 bg-[#234B55] text-white text-sm font-semibold rounded-xl hover:bg-[#1a3840] transition-all disabled:opacity-60"
+              >
+                <Upload className="w-4 h-4" />
+                {uploading ? 'Uploaden…' : 'Bestand uploaden'}
+              </button>
             </div>
-            <div className="p-5 space-y-3">
-              <ToolkitDownloadItem
-                label="Communicatietoolkit 2026"
-                desc="Posters, flyers en social media-materialen"
-                tag="Bijgewerkt"
-              />
-              <ToolkitDownloadItem
-                label="Starterspakket"
-                desc="Introductiegids voor nieuwe vrijwilligers en wandelaars"
-                tag="Essentieel"
-              />
+          )}
+        </div>
+
+        {uploadMsg && (
+          <div className={`mb-6 px-4 py-3 rounded-xl text-sm font-medium border ${uploadMsg.includes('geüpload') ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+            {uploadMsg}
+          </div>
+        )}
+
+        {/* Uploaded files */}
+        {files.length > 0 && (
+          <div className="mb-10">
+            <h2 className="text-xl font-bold text-[#234B55] mb-4">Gedeelde bestanden</h2>
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+              {files.map((f, i) => (
+                <div key={f.id} className={`flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors group ${i < files.length - 1 ? 'border-b border-gray-100' : ''}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 bg-[#D6E066]/30 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <FileText className="w-4 h-4 text-[#234B55]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-medium text-gray-900 text-sm truncate">{f.name}</div>
+                      <div className="text-xs text-gray-400">{fmtSize(f.size)} · {new Date(f.uploadedAt).toLocaleDateString('nl-NL')}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-[#234B55] font-medium bg-[#D6E066]/40 hover:bg-[#D6E066] px-3 py-1.5 rounded-lg transition-colors">
+                      <Download className="w-3.5 h-3.5" /> Downloaden
+                    </a>
+                    {canEdit && (
+                      <button onClick={() => handleDelete(f.id)} className="p-1.5 text-gray-300 hover:text-red-500 transition-colors rounded-lg hover:bg-red-50">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        ))}
-      </div>
+        )}
 
-      {/* General downloads */}
-      <div className="mt-10">
-        <h2 className="text-xl font-bold text-[#234B55] mb-4">Algemene materialen</h2>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          {[
-            { label: "GNW Vrijwilligershandleiding", desc: "Uitgebreide handleiding voor alle vrijwilligers", tag: "Essentieel" },
-            { label: "GNW Richtlijnen", desc: "Hoe GNW werkt: regels, afspraken en procedures", tag: "Beleid" },
-            { label: "Declaratieformulier", desc: "Voor het indienen van onkosten als vrijwilliger", tag: "Praktisch" },
-            { label: "GNW Logo & Huisstijl", desc: "Officieel logo in alle formaten (PNG, SVG, JPG)", tag: "Communicatie" },
-            { label: "Persberichttemplates", desc: "Kant-en-klare persberichten voor lokale media", tag: "Communicatie" },
-          ].map((item, i) => (
-            <div key={i} className="flex items-center justify-between px-6 py-4 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors group">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 bg-[#234B55]/10 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <FileText className="w-4 h-4 text-[#234B55]" />
+        {files.length === 0 && canEdit && (
+          <div className="mb-10 border-2 border-dashed border-gray-200 rounded-xl p-10 text-center">
+            <FileUp className="w-8 h-8 text-gray-300 mx-auto mb-3" />
+            <p className="text-sm text-gray-400 mb-3">Nog geen bestanden geüpload. Upload het eerste bestand via de knop hierboven.</p>
+          </div>
+        )}
+
+        {/* Static general downloads */}
+        <div>
+          <h2 className="text-xl font-bold text-[#234B55] mb-4">Vaste materialen</h2>
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            {[
+              { label: "GNW Vrijwilligershandleiding", desc: "Uitgebreide handleiding voor alle vrijwilligers", tag: "Essentieel" },
+              { label: "GNW Richtlijnen", desc: "Hoe GNW werkt: regels, afspraken en procedures", tag: "Beleid" },
+              { label: "Declaratieformulier", desc: "Voor het indienen van onkosten als vrijwilliger", tag: "Praktisch" },
+              { label: "GNW Logo & Huisstijl", desc: "Officieel logo in alle formaten (PNG, SVG, JPG)", tag: "Communicatie" },
+              { label: "Persberichttemplates", desc: "Kant-en-klare persberichten voor lokale media", tag: "Communicatie" },
+            ].map((item, i) => (
+              <div key={i} className="flex items-center justify-between px-6 py-4 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors group">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 bg-[#234B55]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <FileText className="w-4 h-4 text-[#234B55]" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-gray-900 text-sm">{item.label}</div>
+                    <div className="text-xs text-gray-500">{item.desc}</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="font-medium text-gray-900 text-sm">{item.label}</div>
-                  <div className="text-xs text-gray-500">{item.desc}</div>
+                <div className="flex items-center gap-3">
+                  <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${
+                    item.tag === 'Essentieel' ? 'bg-[#234B55]/10 text-[#234B55]' :
+                    item.tag === 'Beleid' ? 'bg-amber-100 text-amber-700' :
+                    item.tag === 'Praktisch' ? 'bg-green-100 text-green-700' :
+                    'bg-blue-100 text-blue-700'
+                  }`}>{item.tag}</span>
+                  <button className="flex items-center gap-1.5 text-xs text-[#234B55] font-medium opacity-0 group-hover:opacity-100 transition-opacity bg-[#D6E066]/40 hover:bg-[#D6E066] px-3 py-1.5 rounded-lg">
+                    <Download className="w-3.5 h-3.5" /> Downloaden
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${
-                  item.tag === 'Essentieel' ? 'bg-[#234B55]/10 text-[#234B55]' :
-                  item.tag === 'Beleid' ? 'bg-amber-100 text-amber-700' :
-                  item.tag === 'Praktisch' ? 'bg-green-100 text-green-700' :
-                  'bg-blue-100 text-blue-700'
-                }`}>{item.tag}</span>
-                <button className="flex items-center gap-1.5 text-xs text-[#234B55] font-medium opacity-0 group-hover:opacity-100 transition-opacity bg-[#D6E066]/40 hover:bg-[#D6E066] px-3 py-1.5 rounded-lg">
-                  <Download className="w-3.5 h-3.5" /> Downloaden
-                </button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
       </div>
     </div>
   );
@@ -1642,6 +2255,7 @@ function ToolkitDownloadItem({ label, desc, tag }: { label: string; desc: string
 
 type AgendaEvent = {
   id: number;
+  _backendId?: string;
   dag: number;
   maand: number;
   jaar: number;
@@ -1685,12 +2299,72 @@ const MAANDEN = ["januari","februari","maart","april","mei","juni","juli","augus
 const MAANDEN_KORT = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
 const DAGEN = ["ma","di","wo","do","vr","za","zo"];
 
-function AgendaPage({ onBack }: { onBack: () => void }) {
-  const today = new Date(2026, 6, 1);
+function AgendaPage({ onBack, userRole }: { onBack: () => void; userRole: UserRole }) {
+  const canEdit = userRole === 'admin' || userRole === 'coordinator';
+  const today = new Date();
   const [huidigeMaand, setHuidigeMaand] = useState(today.getMonth());
   const [huidigJaar, setHuidigJaar] = useState(today.getFullYear());
   const [geselecteerdeEvent, setGeselecteerdeEvent] = useState<AgendaEvent | null>(null);
   const [filterType, setFilterType] = useState<string>('Alle');
+  const [events, setEvents] = useState<AgendaEvent[]>(AGENDA_EVENTS);
+  const [showForm, setShowForm] = useState(false);
+  const [formMsg, setFormMsg] = useState('');
+  const [form, setForm] = useState({ titel: '', datum: '', tijd: '', locatie: '', type: 'overig', beschrijving: '' });
+
+  // Load live activities from backend
+  useEffect(() => {
+    apiGet('/activities').then(data => {
+      if (data.activities && data.activities.length > 0) {
+        const mapped: AgendaEvent[] = data.activities.map((a: Activity, i: number) => {
+          const d = new Date(a.date);
+          return {
+            id: i + 1000,
+            _backendId: a.id,
+            dag: d.getDate(),
+            maand: d.getMonth(),
+            jaar: d.getFullYear(),
+            titel: a.title,
+            type: (a.type as any) ?? 'overig',
+            tijd: a.time ?? '',
+            locatie: a.location ?? '',
+            beschrijving: a.description ?? '',
+          };
+        });
+        setEvents(mapped);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault(); setFormMsg('');
+    const data = await apiPost('/activities', {
+      title: form.titel, date: form.datum, time: form.tijd,
+      location: form.locatie, type: form.type, description: form.beschrijving,
+    });
+    if (data.activity) {
+      setFormMsg('Activiteit toegevoegd!');
+      const d = new Date(data.activity.date);
+      const newEv: AgendaEvent = {
+        id: Date.now(), _backendId: data.activity.id,
+        dag: d.getDate(), maand: d.getMonth(), jaar: d.getFullYear(),
+        titel: data.activity.title, type: data.activity.type ?? 'overig',
+        tijd: data.activity.time ?? '', locatie: data.activity.location ?? '',
+        beschrijving: data.activity.description ?? '',
+      };
+      setEvents(prev => [...prev, newEv].sort((a, b) => new Date(a.jaar, a.maand, a.dag).getTime() - new Date(b.jaar, b.maand, b.dag).getTime()));
+      setForm({ titel: '', datum: '', tijd: '', locatie: '', type: 'overig', beschrijving: '' });
+      setTimeout(() => { setFormMsg(''); setShowForm(false); }, 1200);
+    } else {
+      setFormMsg(data.error ?? 'Er ging iets mis');
+    }
+  };
+
+  const handleDelete = async (ev: AgendaEvent) => {
+    const bid = (ev as any)._backendId;
+    if (bid) await apiDelete(`/activities/${bid}`);
+    setEvents(prev => prev.filter(e => e.id !== ev.id));
+    if (geselecteerdeEvent?.id === ev.id) setGeselecteerdeEvent(null);
+  };
 
   const vorigeM = () => {
     if (huidigeMaand === 0) { setHuidigeMaand(11); setHuidigJaar(y => y - 1); }
@@ -1710,11 +2384,11 @@ function AgendaPage({ onBack }: { onBack: () => void }) {
   ];
   while (kalenderCellen.length % 7 !== 0) kalenderCellen.push(null);
 
-  const eventsInMaand = AGENDA_EVENTS.filter(e => e.maand === huidigeMaand && e.jaar === huidigJaar);
-  const komende = AGENDA_EVENTS
+  const eventsInMaand = events.filter(e => e.maand === huidigeMaand && e.jaar === huidigJaar);
+  const komende = events
     .filter(e => {
       const d = new Date(e.jaar, e.maand, e.dag);
-      return d >= new Date(2026, 6, 1) && (filterType === 'Alle' || e.type === filterType);
+      return d >= new Date(today.getFullYear(), today.getMonth(), today.getDate()) && (filterType === 'Alle' || e.type === filterType);
     })
     .sort((a, b) => new Date(a.jaar, a.maand, a.dag).getTime() - new Date(b.jaar, b.maand, b.dag).getTime());
 
@@ -1727,126 +2401,191 @@ function AgendaPage({ onBack }: { onBack: () => void }) {
         <img src={footprintsWalkTeal}   alt="" className="absolute w-full opacity-15" style={{top:'480px', transform:'scaleX(-1)'}} />
       </div>
       <div className="max-w-[1440px] mx-auto px-6 py-10 relative" style={{zIndex:1}}>
-      <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
-        <ChevronLeft className="w-4 h-4" /> Terug naar home
-      </button>
+        <button onClick={onBack} className="flex items-center gap-2 text-sm text-[#234B55] hover:underline mb-6">
+          <ChevronLeft className="w-4 h-4" /> Terug naar home
+        </button>
 
-      <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-[#234B55]">Agenda</h1>
-          <p className="text-gray-500 mt-1 text-sm">Overzicht van aankomende GNW-activiteiten, cursussen en deadlines</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-            <button onClick={vorigeM} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-              <ChevronLeft className="w-5 h-5 text-gray-600" />
+        <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-[#234B55]">Agenda</h1>
+            <p className="text-gray-500 mt-1 text-sm">Overzicht van aankomende GNW-activiteiten, cursussen en deadlines</p>
+          </div>
+          {canEdit && (
+            <button
+              onClick={() => setShowForm(v => !v)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-[#234B55] text-white text-sm font-semibold rounded-xl hover:bg-[#1a3840] transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              Activiteit toevoegen
             </button>
-            <h2 className="text-lg font-bold text-[#234B55] capitalize">{MAANDEN[huidigeMaand]} {huidigJaar}</h2>
-            <button onClick={volgendeM} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-              <ChevronRight className="w-5 h-5 text-gray-600" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-7 border-b border-gray-100">
-            {DAGEN.map(d => (
-              <div key={d} className="py-2 text-center text-xs font-semibold text-gray-400 uppercase tracking-wide">{d}</div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-7">
-            {kalenderCellen.map((dag, i) => {
-              const events = dag ? eventsOpDag(dag) : [];
-              const isVandaag = dag === today.getDate() && huidigeMaand === today.getMonth() && huidigJaar === today.getFullYear();
-              return (
-                <div
-                  key={i}
-                  className={`min-h-[80px] p-1.5 border-b border-r border-gray-100 last:border-r-0 ${dag ? 'hover:bg-gray-50 cursor-pointer' : 'bg-gray-50/50'}`}
-                  onClick={() => dag && events.length > 0 && setGeselecteerdeEvent(events[0])}
-                >
-                  {dag && (
-                    <>
-                      <div className={`w-7 h-7 flex items-center justify-center rounded-full text-sm font-medium mb-1 ${isVandaag ? 'bg-[#234B55] text-white' : 'text-gray-700'}`}>
-                        {dag}
-                      </div>
-                      <div className="space-y-0.5">
-                        {events.slice(0, 2).map(e => (
-                          <div key={e.id} onClick={ev => { ev.stopPropagation(); setGeselecteerdeEvent(e); }} className={`text-[10px] leading-tight px-1.5 py-0.5 rounded font-medium truncate cursor-pointer ${TYPE_COLORS[e.type].bg} ${TYPE_COLORS[e.type].text}`}>
-                            {e.titel}
-                          </div>
-                        ))}
-                        {events.length > 2 && <div className="text-[10px] text-gray-400 px-1">+{events.length - 2} meer</div>}
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="px-6 py-4 border-t border-gray-100 flex flex-wrap gap-4">
-            {Object.entries(TYPE_LABELS).map(([k, v]) => (
-              <div key={k} className="flex items-center gap-1.5 text-xs text-gray-500">
-                <div className={`w-2.5 h-2.5 rounded-full ${TYPE_COLORS[k].dot}`} />
-                {v}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-5">
-          {geselecteerdeEvent && (
-            <div className="bg-white rounded-xl shadow-sm border-2 border-[#234B55] overflow-hidden">
-              <div className={`px-5 py-3 flex items-center justify-between ${TYPE_COLORS[geselecteerdeEvent.type].bg}`}>
-                <span className={`text-xs font-semibold uppercase tracking-wide ${TYPE_COLORS[geselecteerdeEvent.type].text}`}>{TYPE_LABELS[geselecteerdeEvent.type]}</span>
-                <button onClick={() => setGeselecteerdeEvent(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
-              </div>
-              <div className="p-5">
-                <h3 className="font-bold text-[#234B55] text-base mb-3">{geselecteerdeEvent.titel}</h3>
-                <div className="space-y-2 text-sm text-gray-600 mb-4">
-                  <div className="flex items-center gap-2"><Calendar className="w-4 h-4 text-gray-400 flex-shrink-0" />{geselecteerdeEvent.dag} {MAANDEN[geselecteerdeEvent.maand]} {geselecteerdeEvent.jaar}</div>
-                  <div className="flex items-center gap-2"><Clock className="w-4 h-4 text-gray-400 flex-shrink-0" />{geselecteerdeEvent.tijd}</div>
-                  {geselecteerdeEvent.locatie && <div className="flex items-center gap-2"><MapPin className="w-4 h-4 text-gray-400 flex-shrink-0" />{geselecteerdeEvent.locatie}</div>}
-                </div>
-                {geselecteerdeEvent.beschrijving && <p className="text-sm text-gray-500 leading-relaxed border-t border-gray-100 pt-3">{geselecteerdeEvent.beschrijving}</p>}
-              </div>
-            </div>
           )}
+        </div>
 
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="font-semibold text-[#234B55]">Aankomende activiteiten</h3>
-              <select value={filterType} onChange={e => setFilterType(e.target.value)} className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#D6E066]">
-                <option value="Alle">Alle types</option>
-                {Object.entries(TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+        {/* Add form */}
+        {showForm && canEdit && (
+          <form onSubmit={handleAdd} className="bg-white rounded-xl border border-[#234B55]/30 shadow-sm p-6 mb-8 space-y-4">
+            <h2 className="font-bold text-[#234B55] text-base">Nieuwe activiteit</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Titel *</label>
+                <input required value={form.titel} onChange={e => setForm(f => ({...f, titel: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D6E066]" placeholder="Naam van de activiteit" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Datum *</label>
+                <input required type="date" value={form.datum} onChange={e => setForm(f => ({...f, datum: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D6E066]" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Tijd</label>
+                <input value={form.tijd} onChange={e => setForm(f => ({...f, tijd: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D6E066]" placeholder="bijv. 19:30 uur" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Locatie</label>
+                <input value={form.locatie} onChange={e => setForm(f => ({...f, locatie: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D6E066]" placeholder="bijv. Online of Amsterdam" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Type</label>
+                <select value={form.type} onChange={e => setForm(f => ({...f, type: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D6E066]">
+                  {Object.entries(TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Beschrijving</label>
+                <input value={form.beschrijving} onChange={e => setForm(f => ({...f, beschrijving: e.target.value}))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D6E066]" placeholder="Korte omschrijving (optioneel)" />
+              </div>
             </div>
-            <div className="divide-y divide-gray-100 max-h-[520px] overflow-y-auto">
-              {komende.map(e => (
-                <button key={e.id} onClick={() => { setGeselecteerdeEvent(e); setHuidigeMaand(e.maand); setHuidigJaar(e.jaar); }} className="w-full flex items-start gap-3 px-5 py-3.5 hover:bg-gray-50 transition-colors text-left">
-                  <div className="flex-shrink-0 w-11 text-center mt-0.5">
-                    <div className="text-lg font-bold text-[#234B55] leading-none">{e.dag}</div>
-                    <div className="text-[10px] text-gray-400 uppercase font-medium">{MAANDEN_KORT[e.maand]}</div>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-gray-900 text-sm leading-snug">{e.titel}</span>
-                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${TYPE_COLORS[e.type].bg} ${TYPE_COLORS[e.type].text}`}>{TYPE_LABELS[e.type]}</span>
-                    </div>
-                    <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-2">
-                      <span>{e.tijd}</span>
-                      {e.locatie && <><span>·</span><span>{e.locatie}</span></>}
-                    </div>
-                  </div>
-                </button>
+            {formMsg && (
+              <div className={`text-sm px-3 py-2 rounded-lg ${formMsg.includes('toegevoegd') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{formMsg}</div>
+            )}
+            <div className="flex gap-3">
+              <button type="submit" className="px-5 py-2.5 bg-[#234B55] text-white text-sm font-semibold rounded-xl hover:bg-[#1a3840] transition-all">Opslaan</button>
+              <button type="button" onClick={() => setShowForm(false)} className="px-5 py-2.5 border border-gray-200 text-gray-600 text-sm font-medium rounded-xl hover:bg-gray-50 transition-all">Annuleren</button>
+            </div>
+          </form>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+              <button onClick={vorigeM} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                <ChevronLeft className="w-5 h-5 text-gray-600" />
+              </button>
+              <h2 className="text-lg font-bold text-[#234B55] capitalize">{MAANDEN[huidigeMaand]} {huidigJaar}</h2>
+              <button onClick={volgendeM} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                <ChevronRight className="w-5 h-5 text-gray-600" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 border-b border-gray-100">
+              {DAGEN.map(d => (
+                <div key={d} className="py-2 text-center text-xs font-semibold text-gray-400 uppercase tracking-wide">{d}</div>
               ))}
-              {komende.length === 0 && <div className="px-5 py-8 text-center text-gray-400 text-sm">Geen activiteiten gevonden</div>}
+            </div>
+
+            <div className="grid grid-cols-7">
+              {kalenderCellen.map((dag, i) => {
+                const evs = dag ? eventsOpDag(dag) : [];
+                const isVandaag = dag === today.getDate() && huidigeMaand === today.getMonth() && huidigJaar === today.getFullYear();
+                return (
+                  <div
+                    key={i}
+                    className={`min-h-[80px] p-1.5 border-b border-r border-gray-100 last:border-r-0 ${dag ? 'hover:bg-gray-50 cursor-pointer' : 'bg-gray-50/50'}`}
+                    onClick={() => dag && evs.length > 0 && setGeselecteerdeEvent(evs[0])}
+                  >
+                    {dag && (
+                      <>
+                        <div className={`w-7 h-7 flex items-center justify-center rounded-full text-sm font-medium mb-1 ${isVandaag ? 'bg-[#234B55] text-white' : 'text-gray-700'}`}>
+                          {dag}
+                        </div>
+                        <div className="space-y-0.5">
+                          {evs.slice(0, 2).map(e => (
+                            <div key={e.id} onClick={ev => { ev.stopPropagation(); setGeselecteerdeEvent(e); }} className={`text-[10px] leading-tight px-1.5 py-0.5 rounded font-medium truncate cursor-pointer ${TYPE_COLORS[e.type].bg} ${TYPE_COLORS[e.type].text}`}>
+                              {e.titel}
+                            </div>
+                          ))}
+                          {evs.length > 2 && <div className="text-[10px] text-gray-400 px-1">+{evs.length - 2} meer</div>}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="px-6 py-4 border-t border-gray-100 flex flex-wrap gap-4">
+              {Object.entries(TYPE_LABELS).map(([k, v]) => (
+                <div key={k} className="flex items-center gap-1.5 text-xs text-gray-500">
+                  <div className={`w-2.5 h-2.5 rounded-full ${TYPE_COLORS[k].dot}`} />
+                  {v}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            {geselecteerdeEvent && (
+              <div className="bg-white rounded-xl shadow-sm border-2 border-[#234B55] overflow-hidden">
+                <div className={`px-5 py-3 flex items-center justify-between ${TYPE_COLORS[geselecteerdeEvent.type].bg}`}>
+                  <span className={`text-xs font-semibold uppercase tracking-wide ${TYPE_COLORS[geselecteerdeEvent.type].text}`}>{TYPE_LABELS[geselecteerdeEvent.type]}</span>
+                  <div className="flex items-center gap-2">
+                    {canEdit && (
+                      <button onClick={() => handleDelete(geselecteerdeEvent)} className="text-gray-400 hover:text-red-500 transition-colors">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button onClick={() => setGeselecteerdeEvent(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
+                  </div>
+                </div>
+                <div className="p-5">
+                  <h3 className="font-bold text-[#234B55] text-base mb-3">{geselecteerdeEvent.titel}</h3>
+                  <div className="space-y-2 text-sm text-gray-600 mb-4">
+                    <div className="flex items-center gap-2"><Calendar className="w-4 h-4 text-gray-400 flex-shrink-0" />{geselecteerdeEvent.dag} {MAANDEN[geselecteerdeEvent.maand]} {geselecteerdeEvent.jaar}</div>
+                    <div className="flex items-center gap-2"><Clock className="w-4 h-4 text-gray-400 flex-shrink-0" />{geselecteerdeEvent.tijd}</div>
+                    {geselecteerdeEvent.locatie && <div className="flex items-center gap-2"><MapPin className="w-4 h-4 text-gray-400 flex-shrink-0" />{geselecteerdeEvent.locatie}</div>}
+                  </div>
+                  {geselecteerdeEvent.beschrijving && <p className="text-sm text-gray-500 leading-relaxed border-t border-gray-100 pt-3">{geselecteerdeEvent.beschrijving}</p>}
+                </div>
+              </div>
+            )}
+
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+              <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+                <h3 className="font-semibold text-[#234B55]">Aankomende activiteiten</h3>
+                <select value={filterType} onChange={e => setFilterType(e.target.value)} className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#D6E066]">
+                  <option value="Alle">Alle types</option>
+                  {Object.entries(TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+              <div className="divide-y divide-gray-100 max-h-[520px] overflow-y-auto">
+                {komende.map(e => (
+                  <div key={e.id} className="flex items-start gap-3 px-5 py-3.5 hover:bg-gray-50 transition-colors group">
+                    <button onClick={() => { setGeselecteerdeEvent(e); setHuidigeMaand(e.maand); setHuidigJaar(e.jaar); }} className="flex items-start gap-3 flex-1 text-left min-w-0">
+                      <div className="flex-shrink-0 w-11 text-center mt-0.5">
+                        <div className="text-lg font-bold text-[#234B55] leading-none">{e.dag}</div>
+                        <div className="text-[10px] text-gray-400 uppercase font-medium">{MAANDEN_KORT[e.maand]}</div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium text-gray-900 text-sm leading-snug">{e.titel}</span>
+                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${TYPE_COLORS[e.type].bg} ${TYPE_COLORS[e.type].text}`}>{TYPE_LABELS[e.type]}</span>
+                        </div>
+                        <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-2">
+                          <span>{e.tijd}</span>
+                          {e.locatie && <><span>·</span><span>{e.locatie}</span></>}
+                        </div>
+                      </div>
+                    </button>
+                    {canEdit && (
+                      <button onClick={() => handleDelete(e)} className="flex-shrink-0 p-1 text-gray-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 mt-0.5">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {komende.length === 0 && <div className="px-5 py-8 text-center text-gray-400 text-sm">Geen activiteiten gevonden</div>}
+              </div>
             </div>
           </div>
         </div>
-      </div>
       </div>
     </div>
   );
