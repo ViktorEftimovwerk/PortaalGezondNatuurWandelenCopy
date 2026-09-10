@@ -1,5 +1,52 @@
 @custom-variant dark (&:is(.dark *));
 
+/* ── Accessibility colour themes ───────────────────────────────────────────── */
+
+/* Hoog contrast: knoppen zwart/wit, tekst diepzwart, dikke randen */
+[data-a11y="contrast"] button {
+  background-color: #000 !important;
+  color: #fff !important;
+  border: 2px solid #000 !important;
+  font-weight: 700 !important;
+}
+[data-a11y="contrast"] button:hover { background-color: #222 !important; }
+[data-a11y="contrast"] a { color: #00008B !important; text-decoration: underline !important; font-weight: 600 !important; }
+[data-a11y="contrast"] p,
+[data-a11y="contrast"] span,
+[data-a11y="contrast"] h1,
+[data-a11y="contrast"] h2,
+[data-a11y="contrast"] h3,
+[data-a11y="contrast"] li,
+[data-a11y="contrast"] label { color: #000 !important; }
+[data-a11y="contrast"] input,
+[data-a11y="contrast"] select { border: 2px solid #000 !important; color: #000 !important; }
+
+/* Kleurenblind-vriendelijk: oranje/rood → blauw, beter leesbaar */
+[data-a11y="kleurenblind"] button { background-color: #0057B8 !important; color: #fff !important; border-color: #0057B8 !important; font-weight: 700 !important; }
+[data-a11y="kleurenblind"] button:hover { background-color: #003f8a !important; }
+[data-a11y="kleurenblind"] a { color: #0057B8 !important; text-decoration: underline !important; }
+[data-a11y="kleurenblind"] [class*="text-amber"],
+[data-a11y="kleurenblind"] [class*="text-orange"],
+[data-a11y="kleurenblind"] [class*="text-red"] { color: #1e40af !important; }
+[data-a11y="kleurenblind"] [class*="bg-amber"],
+[data-a11y="kleurenblind"] [class*="bg-orange"] { background-color: #dbeafe !important; }
+
+/* Donker: donkere achtergrond, lichte tekst */
+[data-a11y="donker"] { background-color: #111827 !important; }
+[data-a11y="donker"] nav { background-color: #1f2937 !important; border-color: #374151 !important; }
+[data-a11y="donker"] .bg-white { background-color: #1f2937 !important; }
+[data-a11y="donker"] .bg-gray-50 { background-color: #111827 !important; }
+[data-a11y="donker"] .border-gray-200 { border-color: #374151 !important; }
+[data-a11y="donker"] p,
+[data-a11y="donker"] span:not([class*="bg-"]),
+[data-a11y="donker"] h1,
+[data-a11y="donker"] h2,
+[data-a11y="donker"] h3,
+[data-a11y="donker"] li { color: #e5e7eb !important; }
+[data-a11y="donker"] .text-gray-400,
+[data-a11y="donker"] .text-gray-500,
+[data-a11y="donker"] .text-gray-600 { color: #9ca3af !important; }
+
 :root {
   --font-size: 16px;
   --background: #ffffff;
@@ -124,6 +171,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 }
+
 
 @layer base {
   * {
