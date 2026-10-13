@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { supabase, apiGet, apiPost, apiDelete, apiUpload } from '@/lib/supabase';
+import { Button } from './components/ui/button';
+import { Input } from './components/ui/input';
 import gnwLogo from '@/imports/GezondNatuurWandelen_logo_RGB_groot.jpg';
 import gnwLogoTransparent from '@/imports/image.png';
 import gnwLogoWhite from '@/imports/download-1.png';
@@ -22,9 +24,17 @@ function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
+
+  const getAuthRedirectUrl = () => {
+    const redirectUrl = new URL(window.location.href);
+    redirectUrl.search = '';
+    redirectUrl.hash = '';
+    return redirectUrl.toString();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +42,9 @@ function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
     if (mode === 'reset') {
       if (!email) { setError('Vul je e-mailadres in.'); return; }
       setLoading(true);
-      const { error: err } = await supabase.auth.resetPasswordForEmail(email);
+      const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: getAuthRedirectUrl(),
+      });
       setLoading(false);
       if (err) setError(err.message);
       else setSuccess('Controleer je e-mail voor de resetlink.');
@@ -45,7 +57,10 @@ function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
     if (mode === 'register') {
       const { error: err } = await supabase.auth.signUp({
         email, password,
-        options: { data: { full_name: name } },
+        options: {
+          data: { full_name: name },
+          emailRedirectTo: getAuthRedirectUrl(),
+        },
       });
       setLoading(false);
       if (err) { setError(err.message); return; }
@@ -118,7 +133,27 @@ function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
             {mode !== 'reset' && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Wachtwoord</label>
-                <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimaal 6 tekens" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#234B55] focus:border-transparent transition" />
+                <div className="relative">
+                  <Input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder="Minimaal 6 tekens"
+                    className="h-auto w-full px-4 py-3 pr-12 border-gray-200 rounded-xl bg-white text-sm focus-visible:ring-2 focus-visible:ring-[#234B55] focus-visible:border-transparent"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowPassword(value => !value)}
+                    aria-label={showPassword ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'}
+                    aria-pressed={showPassword}
+                    title={showPassword ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-500 hover:bg-gray-100 hover:text-[#234B55]"
+                  >
+                    {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  </Button>
+                </div>
               </div>
             )}
 
@@ -201,6 +236,8 @@ import {
   FileUp,
   Settings,
   Sun,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { ImageWithFallback } from './components/figma/ImageWithFallback';
 
@@ -219,11 +256,15 @@ type GnwFile = { id: string; name: string; url: string; uploadedBy: string; uplo
 export default function App() {
   // CrazyEgg analytics
   useEffect(() => {
+    // Figma preview runs in an iframe where third-party script failures are
+    // surfaced as opaque "Unknown runtime error" events.
+    if (!import.meta.env.PROD) return;
+
     const script = document.createElement('script');
-    script.src = '//script.crazyegg.com/pages/scripts/0133/5175.js';
+    script.src = 'https://script.crazyegg.com/pages/scripts/0133/5175.js';
     script.async = true;
     document.head.appendChild(script);
-    return () => { document.head.removeChild(script); };
+    return () => { script.remove(); };
   }, []);
 
   const [loggedIn, setLoggedIn] = useState(false);
@@ -249,11 +290,10 @@ export default function App() {
   const [a11yFontSize, setA11yFontSize] = useState<'normaal' | 'groot' | 'extra-groot'>('normaal');
   const [a11yKleur, setA11yKleur] = useState<'normaal' | 'contrast' | 'kleurenblind' | 'donker'>('normaal');
 
-  // Apply font size to root so all rem-based sizes scale
+  // Apply font size only to text elements, not layout
   useEffect(() => {
-    const sizes = { normaal: '16px', groot: '20px', 'extra-groot': '24px' };
-    document.documentElement.style.fontSize = sizes[a11yFontSize];
-    return () => { document.documentElement.style.fontSize = ''; };
+    document.body.setAttribute('data-fontsize', a11yFontSize);
+    return () => document.body.removeAttribute('data-fontsize');
   }, [a11yFontSize]);
 
   // Apply colour theme as data-attribute on body

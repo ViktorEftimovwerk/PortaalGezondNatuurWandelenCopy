@@ -1,5 +1,36 @@
 @custom-variant dark (&:is(.dark *));
 
+/* ── Accessibility font size — alleen tekst, niet layout ──────────────────── */
+[data-fontsize="groot"] p,
+[data-fontsize="groot"] span,
+[data-fontsize="groot"] li,
+[data-fontsize="groot"] label,
+[data-fontsize="groot"] a,
+[data-fontsize="groot"] td,
+[data-fontsize="groot"] th,
+[data-fontsize="groot"] input,
+[data-fontsize="groot"] select,
+[data-fontsize="groot"] textarea,
+[data-fontsize="groot"] button { font-size: 1.2rem !important; }
+[data-fontsize="groot"] h1 { font-size: 2rem !important; }
+[data-fontsize="groot"] h2 { font-size: 1.6rem !important; }
+[data-fontsize="groot"] h3 { font-size: 1.35rem !important; }
+
+[data-fontsize="extra-groot"] p,
+[data-fontsize="extra-groot"] span,
+[data-fontsize="extra-groot"] li,
+[data-fontsize="extra-groot"] label,
+[data-fontsize="extra-groot"] a,
+[data-fontsize="extra-groot"] td,
+[data-fontsize="extra-groot"] th,
+[data-fontsize="extra-groot"] input,
+[data-fontsize="extra-groot"] select,
+[data-fontsize="extra-groot"] textarea,
+[data-fontsize="extra-groot"] button { font-size: 1.45rem !important; }
+[data-fontsize="extra-groot"] h1 { font-size: 2.4rem !important; }
+[data-fontsize="extra-groot"] h2 { font-size: 2rem !important; }
+[data-fontsize="extra-groot"] h3 { font-size: 1.6rem !important; }
+
 /* ── Accessibility colour themes ───────────────────────────────────────────── */
 
 /* Hoog contrast: knoppen zwart/wit, tekst diepzwart, dikke randen */

@@ -1,0 +1,10 @@
+{
+  "description": "This intranet portal serves Gezond Natuur Wandelen volunteers, offering easy access to events, updates, and resources in a friendly, nature-focused environment.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
