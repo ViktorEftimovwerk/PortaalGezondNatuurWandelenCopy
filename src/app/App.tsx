@@ -235,7 +235,6 @@ import {
   X,
   FileUp,
   Settings,
-  Sun,
   Eye,
   EyeOff,
 } from 'lucide-react';
@@ -284,23 +283,6 @@ export default function App() {
   // Role & content state
   const [userRole, setUserRole] = useState<UserRole>('none');
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-
-  // Accessibility state
-  const [a11yOpen, setA11yOpen] = useState(false);
-  const [a11yFontSize, setA11yFontSize] = useState<'normaal' | 'groot' | 'extra-groot'>('normaal');
-  const [a11yKleur, setA11yKleur] = useState<'normaal' | 'contrast' | 'kleurenblind' | 'donker'>('normaal');
-
-  // Apply font size only to text elements, not layout
-  useEffect(() => {
-    document.body.setAttribute('data-fontsize', a11yFontSize);
-    return () => document.body.removeAttribute('data-fontsize');
-  }, [a11yFontSize]);
-
-  // Apply colour theme as data-attribute on body
-  useEffect(() => {
-    document.body.setAttribute('data-a11y', a11yKleur);
-    return () => document.body.removeAttribute('data-a11y');
-  }, [a11yKleur]);
 
   // Check existing Supabase session on mount
   useEffect(() => {
@@ -566,137 +548,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Floating accessibility button — bottom right */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
-
-        {/* Panel */}
-        {a11yOpen && (
-          <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 w-80 overflow-hidden">
-            {/* Header */}
-            <div className="bg-[#234B55] px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 bg-[#D6E066] rounded-xl flex items-center justify-center">
-                  <Sun className="w-5 h-5 text-[#234B55]" />
-                </div>
-                <div>
-                  <h2 className="text-white font-bold text-sm leading-none">Toegankelijkheid</h2>
-                  <p className="text-white/60 text-xs mt-0.5">Pas de weergave aan</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setA11yOpen(false)}
-                className="w-8 h-8 bg-white/20 hover:bg-white/30 rounded-lg flex items-center justify-center transition-colors"
-                aria-label="Sluiten"
-              >
-                <X className="w-4 h-4 text-white" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-5">
-              {/* Font size */}
-              <div>
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Lettergrootte</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {([
-                    { val: 'normaal' as const,     label: 'Normaal',     preview: 'text-base' },
-                    { val: 'groot' as const,        label: 'Groot',       preview: 'text-xl' },
-                    { val: 'extra-groot' as const,  label: 'Extra groot', preview: 'text-2xl' },
-                  ]).map(opt => (
-                    <button
-                      key={opt.val}
-                      onClick={() => setA11yFontSize(opt.val)}
-                      className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border-2 transition-all font-semibold ${
-                        a11yFontSize === opt.val
-                          ? 'border-[#234B55] bg-[#234B55]/5 text-[#234B55]'
-                          : 'border-gray-200 text-gray-500 hover:border-gray-300'
-                      }`}
-                    >
-                      <span className={`${opt.preview} font-bold leading-none text-[#234B55]`}>A</span>
-                      <span className="text-[10px] leading-none">{opt.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Colour theme */}
-              <div>
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Kleurweergave</p>
-                <div className="space-y-2">
-                  {([
-                    {
-                      val: 'normaal' as const,
-                      label: 'Standaard',
-                      desc: 'Normale GNW-kleuren',
-                      swatch: ['#234B55','#D6E066','#C64B1B'],
-                    },
-                    {
-                      val: 'contrast' as const,
-                      label: 'Hoog contrast',
-                      desc: 'Zwarte knoppen, vette tekst — makkelijker te zien',
-                      swatch: ['#000000','#ffffff','#000080'],
-                    },
-                    {
-                      val: 'kleurenblind' as const,
-                      label: 'Kleurenblind-vriendelijk',
-                      desc: 'Blauw/geel palet — geen rood-groen verwarring',
-                      swatch: ['#0057B8','#FFD700','#003f8a'],
-                    },
-                    {
-                      val: 'donker' as const,
-                      label: 'Donkere modus',
-                      desc: 'Donkere achtergrond, lichte tekst',
-                      swatch: ['#111827','#1f2937','#9ca3af'],
-                    },
-                  ]).map(opt => (
-                    <button
-                      key={opt.val}
-                      onClick={() => setA11yKleur(opt.val)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 transition-all text-left ${
-                        a11yKleur === opt.val
-                          ? 'border-[#234B55] bg-[#234B55]/5'
-                          : 'border-gray-200 hover:border-gray-300'
-                      }`}
-                    >
-                      <div className="flex gap-0.5 flex-shrink-0">
-                        {(opt as any).swatch.map((c: string, i: number) => (
-                          <div key={i} className="w-3.5 h-7 rounded-sm first:rounded-l-lg last:rounded-r-lg" style={{background: c}} />
-                        ))}
-                      </div>
-                      <div>
-                        <div className={`text-sm font-semibold ${a11yKleur === opt.val ? 'text-[#234B55]' : 'text-gray-800'}`}>{opt.label}</div>
-                        <div className="text-xs text-gray-400 leading-none mt-0.5">{opt.desc}</div>
-                      </div>
-                      {a11yKleur === opt.val && (
-                        <CheckCircle className="w-4 h-4 text-[#234B55] ml-auto flex-shrink-0" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Reset */}
-              <button
-                onClick={() => { setA11yFontSize('normaal'); setA11yKleur('normaal'); }}
-                className="w-full py-2.5 text-sm text-gray-400 hover:text-gray-600 font-medium border border-gray-200 rounded-xl hover:bg-gray-50 transition-all"
-              >
-                Alles resetten naar standaard
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Floating button — verborgen als paneel open is */}
-        {!a11yOpen && (
-          <button
-            onClick={() => setA11yOpen(true)}
-            className="flex items-center gap-2.5 px-5 py-3 bg-[#D6E066] text-[#234B55] font-bold rounded-2xl shadow-lg hover:shadow-xl hover:scale-105 transition-all border-2 border-[#234B55]/20 text-sm"
-          >
-            <Sun className="w-5 h-5" />
-            Toegankelijk
-          </button>
-        )}
-      </div>
 
       {page === 'wandelingen' && <WandelingenPage onBack={() => navigate('home')} />}
       {page === 'agenda' && <AgendaPage userRole={userRole} onBack={() => navigate('home')} />}
