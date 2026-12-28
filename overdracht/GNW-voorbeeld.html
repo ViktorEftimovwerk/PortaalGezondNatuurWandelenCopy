@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GNW · Oefenvoorbeeld vrijwilligersportaal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f2f5f4; color: #234B55; font: 1rem/1.55 "Segoe UI", Inter, "Open Sans", sans-serif; }
+    .wrap { width: min(100% - 2rem, 65rem); margin-inline: auto; }
+    header { background: #234B55; color: #fff; padding: 1rem 0; }
+    header .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; }
+    .badge { display: inline-block; background: #D6E066; color: #234B55; padding: .25rem .75rem; border-radius: 2rem; font-size: .875rem; font-weight: 700; }
+    nav { background: #fff; border-bottom: 1px solid #d1dcda; }
+    nav .wrap { display: flex; gap: 0 1rem; flex-wrap: wrap; }
+    a { color: #234B55; text-underline-offset: .2em; }
+    nav a { display: inline-flex; align-items: center; min-height: 44px; }
+    main { padding-block: 2rem 3rem; }
+    .intro { padding: clamp(1.25rem, 5vw, 3rem); background: #234B55; color: #fff; border-radius: 1rem; border-bottom: .35rem solid #D6E066; }
+    h1 { margin: .5rem 0; font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.08; }
+    h2, h3, p { margin: 0 0 .75rem; }
+    .intro p { max-width: 58ch; margin-bottom: 0; }
+    .workspace, .topics { display: grid; gap: 1rem; margin-block: 1rem; }
+    .card { background: white; border: 1px solid #d1dcda; border-radius: .875rem; padding: clamp(1rem, 3vw, 1.5rem); min-width: 0; }
+    .preview { align-self: start; border-top: .25rem solid #C64B1B; }
+    .preview h3 { margin-top: 1rem; font-size: 1.5rem; }
+    .preview dd, .preview h3 { overflow-wrap: anywhere; }
+    dt, label { font-weight: 700; }
+    dd { margin: 0 0 .75rem; white-space: pre-wrap; }
+    label { display: block; margin-top: .875rem; }
+    input, textarea, button { font: inherit; }
+    input, textarea { width: 100%; min-height: 44px; padding: .5rem .75rem; color: #234B55; background: #fff; border: 1px solid #647d82; border-radius: .4rem; }
+    textarea { resize: vertical; }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+    button { min-height: 44px; padding: .5rem 1rem; border: 1px solid #234B55; border-radius: .4rem; color: #fff; background: #234B55; cursor: pointer; }
+    button[type="reset"] { color: #234B55; background: #fff; }
+    :focus-visible { outline: 3px solid #234B55; outline-offset: 3px; }
+    @media (min-width: 45rem) {
+      .workspace { grid-template-columns: 1.1fr 1fr; }
+      .topics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap"><strong>Gezond Natuur Wandelen</strong><span>Vrijwilligersportaal</span></div>
+  </header>
+  <nav aria-label="Onderdelen in dit voorbeeld">
+    <div class="wrap">
+      <a href="#home">Home</a><a href="#wandeling">Wandelingen</a><a href="#agenda">Agenda</a>
+      <a href="#kennisbank">Kennisbank</a><a href="#toolkits">Toolkits</a>
+    </div>
+  </nav>
+  <main class="wrap" id="home">
+    <section class="intro" aria-labelledby="welkom">
+      <span class="badge">Oefenvoorbeeld · fictieve gegevens</span>
+      <h1 id="welkom">Samen op pad</h1>
+      <p>Zo kan het vrijwilligersportaal eruitzien. Pas hieronder een voorbeeldwandeling aan en bekijk meteen hoe je tekst op de kaart verschijnt.</p>
+    </section>
+    <section class="workspace" id="wandeling" aria-labelledby="werkblad">
+      <form class="card" id="concept" aria-labelledby="werkblad" aria-describedby="uitleg">
+        <h2 id="werkblad">Bewerk de voorbeeldwandeling</h2>
+        <p id="uitleg">Wijzigingen worden niet automatisch bewaard. Download je concept voordat je dit bestand sluit.</p>
+        <label for="titel">Titel</label>
+        <input id="titel" name="titel" value="Ochtendwandeling in het park" maxlength="100" required>
+        <label for="plek">Verzamelplek</label>
+        <input id="plek" name="plek" value="Hoofdingang van het Voorbeeldpark" maxlength="140" required>
+        <label for="tekst">Korte omschrijving</label>
+        <textarea id="tekst" name="tekst" rows="3" maxlength="500" required>Een rustige wandeling van ongeveer een uur. Neem water mee en draag stevige schoenen.</textarea>
+        <div class="actions">
+          <button type="submit">Download concept (.txt)</button>
+          <button type="reset">Herstel voorbeeld</button>
+        </div>
+        <noscript><p>Schakel JavaScript in om de kaart bij te werken en je concept te downloaden.</p></noscript>
+      </form>
+      <article class="card preview" aria-labelledby="kaarttitel">
+        <span class="badge">Voorbeeldkaart</span>
+        <h3 id="kaarttitel">Ochtendwandeling in het park</h3>
+        <dl>
+          <dt>Verzamelplek</dt><dd id="kaartplek">Hoofdingang van het Voorbeeldpark</dd>
+          <dt>Over de wandeling</dt><dd id="kaarttekst">Een rustige wandeling van ongeveer een uur. Neem water mee en draag stevige schoenen.</dd>
+        </dl>
+      </article>
+    </section>
+    <section aria-labelledby="onderdelen">
+      <h2 id="onderdelen">Verder in het portaal</h2>
+      <div class="topics">
+        <article class="card" id="agenda"><h3>Agenda</h3><p>Bekijk geplande wandelingen en vrijwilligersbijeenkomsten.</p></article>
+        <article class="card" id="kennisbank"><h3>Kennisbank</h3><p>Lees praktische informatie voor het begeleiden van een groep.</p></article>
+        <article class="card" id="toolkits"><h3>Toolkits</h3><p>Vind checklists en voorbeeldteksten voor wandelbegeleiders.</p></article>
+      </div>
+      <p>De onderdelen hierboven zijn illustratief. Deze demo gebruikt geen accounts, database of e-mail.</p>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById('concept');
+    const fields = ['titel', 'plek', 'tekst'];
+    const readValues = () => fields.map(field => form.elements.namedItem(field).value.trim());
+
+    function renderCard() {
+      const emptyLabels = ['Titel ontbreekt', 'Verzamelplek ontbreekt', 'Omschrijving ontbreekt'];
+      readValues().forEach((value, index) => {
+        document.getElementById('kaart' + fields[index]).textContent = value || emptyLabels[index];
+        form.elements.namedItem(fields[index]).setCustomValidity(
+          !value && form.elements.namedItem(fields[index]).value ? 'Vul meer dan alleen spaties in.' : ''
+        );
+      });
+    }
+
+    form.addEventListener('input', renderCard);
+    form.addEventListener('reset', () => requestAnimationFrame(renderCard));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      renderCard();
+      if (!form.reportValidity()) return;
+      const [title, place, description] = readValues();
+      const text = `GNW · Oefenconcept (niet gepubliceerd)\n\nTitel: ${title}\nVerzamelplek: ${place}\n\nOmschrijving:\n${description}\n`;
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'GNW-wandelconcept.txt';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  </script>
+</body>
+</html>
